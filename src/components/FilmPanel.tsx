@@ -244,7 +244,8 @@ export function FilmPanel({
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       const target = event.target;
-      if (!(target instanceof Element)) return;
+      // A button the click just replaced (the trailer's still turns into the player) is no longer on the page.
+      if (!(target instanceof Element) || !target.isConnected) return;
       if (panelRef.current?.contains(target) || target.closest('[data-film], .map-bubble, .dialog-backdrop')) return;
       onCloseRef.current();
     };
