@@ -121,7 +121,7 @@ export default function App() {
   const [pendingCount, setPendingCount] = useState(0);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'suggest' | 'review' | 'letterboxd' | null>(null);
-  /** On phones the filters fold away behind a Filters button. */
+  /** The scene, country and Letterboxd filters fold away behind the Filters button. */
   const [filtersOpen, setFiltersOpen] = useState(false);
   /** "Light up related" from a film's Explore section: only these films stay bright. */
   const [lit, setLit] = useState<{seedId: string; ids: ReadonlySet<string>} | null>(null);
@@ -660,6 +660,8 @@ export default function App() {
         </div>
       </header>
 
+      {feedError && <p className="notice notice-row">{feedError}</p>}
+
       <div className="scenes" role="group" aria-label="Filter by scene">
         <button
           type="button"
@@ -681,7 +683,6 @@ export default function App() {
             {SCENES[scene].label}
           </button>
         ))}
-        {feedError && <span className="notice">{feedError}</span>}
         <span className="result-count">
           {matches
             ? `${matches.size} ${matches.size === 1 ? 'match' : 'matches'}${matches.size > 0 ? ', Enter to step through' : ''}`

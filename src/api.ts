@@ -17,7 +17,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function fetchFilms() {
-  return (await request<{films: Film[]}>('/api/films')).films;
+  // The CDN keeps the list for minutes: the owner's browser skips it, so a film just added is there after a reload.
+  const fresh = ownerKey() ? `?fresh=${Date.now()}` : '';
+  return (await request<{films: Film[]}>(`/api/films${fresh}`)).films;
 }
 
 export interface SearchResult {
@@ -85,16 +87,20 @@ export function fetchLetterboxdFeed(username: string) {
   );
 }
 
-/** A film's Letterboxd rating, out of 5: null when Letterboxd has none. */
-export interface LetterboxdRating {
+/** What Letterboxd says about a film: each part is null when Letterboxd has none. */
+export interface LetterboxdPage {
+  /** The average of its members' ratings, out of 5. */
   rating: number | null;
   count: number | null;
   /** The film's page on Letterboxd. */
   url: string | null;
+  summary: string | null;
+  tagline: string | null;
 }
 
-export function fetchLetterboxdRating(tmdbId: number) {
-  return request<LetterboxdRating>(`/api/letterboxd?film=${tmdbId}`);
+export function fetchLetterboxdPage(tmdbId: number) {
+  // v=2: the answer gained the synopsis, so the copies the CDN kept from before (a day at most) are not used.
+  return request<LetterboxdPage>(`/api/letterboxd?film=${tmdbId}&v=2`);
 }
 
 /** The film built from TMDB for a Letterboxd film, with its timeline status. */

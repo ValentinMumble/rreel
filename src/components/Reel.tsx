@@ -2,12 +2,14 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {measure} from '../layout';
 import type {LetterboxdData, LetterboxdFilm} from '../letterboxd';
 import {normalize, type LogsByFilm} from '../logs';
+import {useLetterboxdPages} from '../letterboxdPages';
 import {knownFilm, lookUpFilms} from '../personal';
 import {pickSeeds, rankFilms, spreadPicks, useRelated, type Recommendation} from '../picks';
 import {scrollBehavior, useSideScroll} from '../sideScroll';
 import {cssVars} from '../style';
 import type {Film} from '../types';
 import {FilmCard} from './FilmCard';
+import {Stats} from './Stats';
 
 interface ReelProps {
   /** Every film known: the timeline's and the visitor's other Letterboxd films. */
@@ -28,6 +30,13 @@ interface ReelProps {
 
 /** What "Up next" shows. */
 type Next = 'all' | 'watchlist' | 'picks';
+/**
+ * How "Up next" is sorted: best match first, highest Letterboxd rating first, or by release date (decade by
+ * decade), oldest or newest first.
+ */
+type Order = 'match' | 'rating' | 'oldest' | 'newest';
+/** The reel itself, or the stats about the visitor's films. */
+type Mode = 'reel' | 'stats';
 
 interface Item {
   key: string;
@@ -56,10 +65,18 @@ const LEAD = 24;
 const TODAY_WIDTH = 76;
 const OUTRO_WIDTH = 400;
 const NEXT_KEY = 'retroreel.next';
+const ORDER_KEY = 'retroreel.next-order';
+const MODE_KEY = 'retroreel.reel-mode';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const CURRENT_YEAR = new Date().getFullYear();
 
 const NEXT_LABELS: Record<Next, string> = {all: 'All', watchlist: 'Watchlist', picks: 'New picks'};
+const ORDER_LABELS: Record<Order, string> = {
+  match: 'Best match',
+  rating: 'Letterboxd rating',
+  oldest: 'Oldest first',
+  newest: 'Newest first',
+};
 const NEXT_BANDS: Record<Next, string> = {
   all: 'Up next: your watchlist and new picks',
   watchlist: 'Up next: your watchlist',
@@ -127,9 +144,26 @@ function letterboxdTitles(data: LetterboxdData | null) {
   return titles;
 }
 
-function storeNext(next: Next) {
+function storedOrder(): Order {
   try {
-    localStorage.setItem(NEXT_KEY, next);
+    const saved = localStorage.getItem(ORDER_KEY);
+    return saved === 'rating' || saved === 'oldest' || saved === 'newest' ? saved : 'match';
+  } catch {
+    return 'match';
+  }
+}
+
+function storedMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === 'stats' ? 'stats' : 'reel';
+  } catch {
+    return 'reel';
+  }
+}
+
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
   } catch {
     // Storage blocked: the choice just won't be remembered.
   }
@@ -155,6 +189,8 @@ export function Reel({
   const [viewport, setViewport] = useState({width: window.innerWidth, height: window.innerHeight - 220});
   const [scrollLeft, setScrollLeft] = useState(0);
   const [next, setNext] = useState<Next>(storedNext);
+  const [order, setOrder] = useState<Order>(storedOrder);
+  const [mode, setMode] = useState<Mode>(storedMode);
   /** Bumped after each batch of picks built from TMDB. */
   const [built, setBuilt] = useState(0);
   const [pickError, setPickError] = useState<string | null>(null);
@@ -244,7 +280,7 @@ export function Reel({
     });
   }, [picks, landmarks, built]);
 
-  const upNext = useMemo(() => {
+  const nextItems = useMemo(() => {
     const scores = new Map(ranked.map(recommendation => [recommendation.tmdbId, recommendation]));
     const items: (Item & {score: number})[] = [];
     if (next !== 'picks') {
@@ -264,11 +300,43 @@ export function Reel({
         items.push({key: `next:${film.id}`, film, reason: reasonOf(recommendation), score: recommendation.score});
       }
     }
-    // Best match first; the watchlist films no seed leads to come last, the newest first.
-    return items
-      .filter(item => passes(item.film))
-      .sort((first, second) => second.score - first.score || second.film.date.localeCompare(first.film.date));
+    return items.filter(item => passes(item.film));
   }, [ranked, pickFilms, mine, logs, next, passes]);
+
+  // The Letterboxd rating order reads every film's rating first, a few at a time.
+  const nextIds = useMemo(() => nextItems.flatMap(item => (item.film.tmdb ? [item.film.tmdb.id] : [])), [nextItems]);
+  const ratings = useLetterboxdPages(nextIds, order === 'rating');
+
+  const upNext = useMemo(() => {
+    const ratingOf = (item: Item) => (item.film.tmdb ? ratings.pages.get(item.film.tmdb.id)?.rating : null) ?? null;
+    const byDate = (first: Item, second: Item) => first.film.date.localeCompare(second.film.date);
+    const byScore = (first: Item & {score: number}, second: Item & {score: number}) => second.score - first.score;
+    if (order === 'rating') {
+      // Highest rated first, the films with no rating (yet) last; each card shows its rating.
+      return [...nextItems]
+        .sort((first, second) => (ratingOf(second) ?? -1) - (ratingOf(first) ?? -1) || byScore(first, second))
+        .map(item => {
+          const rating = ratingOf(item);
+          if (rating === null) return item;
+          const stars = `★ ${rating.toFixed(1)}`;
+          const reason = item.reason
+            ? {
+                text: `${stars} · ${item.reason.text}`,
+                detail: `${rating.toFixed(2)} on Letterboxd. ${item.reason.detail}`,
+              }
+            : {text: `${stars} on Letterboxd`, detail: `${rating.toFixed(2)} out of 5 on Letterboxd`};
+          return {...item, reason};
+        });
+    }
+    // Best match first (the watchlist films no seed leads to last, newest first), or by release date.
+    return [...nextItems].sort((first, second) =>
+      order === 'oldest'
+        ? byDate(first, second) || byScore(first, second)
+        : order === 'newest'
+          ? byDate(second, first) || byScore(first, second)
+          : byScore(first, second) || byDate(second, first),
+    );
+  }, [nextItems, ratings, order]);
 
   // The diary: one card per day a film was logged, so a film seen twice shows twice.
   const diary = useMemo(() => {
@@ -353,7 +421,20 @@ export function Reel({
       flush();
     }
     plan.push({key: 'today', kind: 'today', label: 'Today', title: 'Today', year: null, items: []});
-    plan.push({key: 'next', kind: 'next', label: 'Up next', title: 'Up next', year: null, items: upNext});
+    if ((order === 'oldest' || order === 'newest') && upNext.length > 0) {
+      // By release date, one block per decade, so the order shows.
+      const decades = new Map<number, Item[]>();
+      for (const item of upNext) {
+        const decade = item.film.year - (item.film.year % 10);
+        decades.set(decade, [...(decades.get(decade) ?? []), item]);
+      }
+      for (const [decade, items] of decades) {
+        const title = `Up next from the ${decade}s`;
+        plan.push({key: `next:${decade}`, kind: 'next', label: `${decade}s`, title, year: null, items});
+      }
+    } else {
+      plan.push({key: 'next', kind: 'next', label: 'Up next', title: 'Up next', year: null, items: upNext});
+    }
     let x = LEAD;
     return plan.map(block => {
       const columns = Math.ceil(block.items.length / metrics.rows);
@@ -362,7 +443,7 @@ export function Reel({
       x += width;
       return placed;
     });
-  }, [before, diary, upNext, metrics, step]);
+  }, [before, diary, upNext, order, metrics, step]);
 
   const last = blocks[blocks.length - 1];
   const total = last.x + last.width + OUTRO_WIDTH;
@@ -381,14 +462,17 @@ export function Reel({
         ...span(inYear[0], inYear[inYear.length - 1]),
       });
     }
-    for (const block of blocks) {
-      if (block.kind === 'before') {
-        result.push({key: 'before', label: 'Before the diary', color: 'var(--lb-orange)', ...span(block, block)});
-      }
-      if (block.kind === 'next') {
-        result.push({key: 'next', label: NEXT_BANDS[next], color: 'var(--lb-blue)', ...span(block, block)});
-      }
+    const earlier = blocks.find(block => block.kind === 'before');
+    if (earlier) {
+      result.push({key: 'before', label: 'Before the diary', color: 'var(--lb-orange)', ...span(earlier, earlier)});
     }
+    const upcoming = blocks.filter(block => block.kind === 'next');
+    result.push({
+      key: 'next',
+      label: NEXT_BANDS[next],
+      color: 'var(--lb-blue)',
+      ...span(upcoming[0], upcoming[upcoming.length - 1]),
+    });
     return result;
   }, [blocks, next]);
 
@@ -465,7 +549,15 @@ export function Reel({
   };
   const chooseNext = (option: Next) => {
     setNext(option);
-    storeNext(option);
+    remember(NEXT_KEY, option);
+  };
+  const chooseOrder = (option: Order) => {
+    setOrder(option);
+    remember(ORDER_KEY, option);
+  };
+  const chooseMode = (option: Mode) => {
+    setMode(option);
+    remember(MODE_KEY, option);
   };
 
   const years = [...new Set(blocks.filter(block => block.kind === 'month').map(block => block.year!))];
@@ -489,51 +581,68 @@ export function Reel({
 
   return (
     <div className="reel-view">
-      <div className="view-toolbar">
-        {logs ? (
-          <p>
-            <strong>{diary.count} films</strong> logged
-            {diary.first ? ` since ${monthTitle(diary.first)}` : ''}, <strong>{watchlistCount}</strong> on your
-            watchlist,{' '}
-            {done ? (
-              <>
-                and <strong>{pickFilms.length} new picks</strong> from what you loved.
-              </>
-            ) : (
-              `finding new picks (${related.size} of ${seeds.length})…`
-            )}
-            {pending > 0 && ` Looking up ${pending} of your films on TMDB…`}
-            {pickError && <span className="notice"> {pickError}</span>}
-          </p>
-        ) : (
-          <p>Your reel shows the films you logged on Letterboxd, and what to watch next.</p>
-        )}
-        {logs && (
-          <div className="reel-controls">
-            <div className="view-switch" role="group" aria-label="Jump to">
-              {blocks[0].kind === 'before' && (
-                <button type="button" aria-pressed={current === 'before'} onClick={() => jumpTo(blocks[0])}>
-                  Earlier
-                </button>
-              )}
-              {years.map(year => (
-                <button
-                  key={year}
-                  type="button"
-                  aria-pressed={current === String(year)}
-                  onClick={() => jumpTo(blocks.find(block => block.year === year))}
-                >
-                  {year}
-                </button>
-              ))}
-              <button
-                type="button"
-                aria-pressed={current === 'today' || current === 'next'}
-                onClick={() => jumpTo(blocks.find(block => block.kind === 'today'))}
-              >
-                Today
+      <div className="view-toolbar reel-toolbar">
+        {/* The Reel / Stats switch comes first, so it stays in place when the reel's controls come and go. */}
+        <div className="reel-heading">
+          {logs && (
+            <div className="view-switch" role="group" aria-label="Show">
+              <button type="button" aria-pressed={mode === 'reel'} onClick={() => chooseMode('reel')}>
+                Reel
+              </button>
+              <button type="button" aria-pressed={mode === 'stats'} onClick={() => chooseMode('stats')}>
+                Stats
               </button>
             </div>
+          )}
+          {logs ? (
+            <p>
+              <strong>{diary.count}</strong> logged{diary.first ? ` since ${diary.first.slice(0, 4)}` : ''} ·{' '}
+              <strong>{watchlistCount}</strong> on your watchlist ·{' '}
+              {done ? (
+                <>
+                  <strong>{pickFilms.length}</strong> new picks
+                </>
+              ) : (
+                `finding new picks (${related.size} of ${seeds.length})…`
+              )}
+              {pending > 0 && ` · looking up ${pending} of your films…`}
+              {order === 'rating' &&
+                ratings.answered < ratings.total &&
+                ` · reading ratings (${ratings.answered} of ${ratings.total})…`}
+              {pickError && <span className="notice"> {pickError}</span>}
+            </p>
+          ) : (
+            <p>Your reel shows the films you logged on Letterboxd, and what to watch next.</p>
+          )}
+        </div>
+        {logs && mode === 'reel' && (
+          <div className="reel-controls">
+            {/* A drop-down for the years, so the toolbar fits on one line. */}
+            <select
+              className="reel-select"
+              aria-label="Jump to"
+              title="Jump to"
+              value={current === 'next' ? 'today' : current === 'gap' ? '' : current}
+              onChange={event => {
+                const target = event.target.value;
+                jumpTo(
+                  target === 'before' || target === 'today'
+                    ? blocks.find(block => block.kind === target)
+                    : blocks.find(block => block.year === Number(target)),
+                );
+              }}
+            >
+              <option value="" disabled hidden>
+                Jump to
+              </option>
+              {blocks[0].kind === 'before' && <option value="before">Earlier</option>}
+              {years.map(year => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+              <option value="today">Today</option>
+            </select>
             <div className="view-switch" role="group" aria-label="Up next shows">
               {(Object.keys(NEXT_LABELS) as Next[]).map(option => (
                 <button key={option} type="button" aria-pressed={next === option} onClick={() => chooseNext(option)}>
@@ -541,10 +650,27 @@ export function Reel({
                 </button>
               ))}
             </div>
+            <div className="view-switch" role="group" aria-label="Sort up next">
+              {(Object.keys(ORDER_LABELS) as Order[]).map(option => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={order === option}
+                  title={option === 'rating' ? 'Highest average rating on Letterboxd first' : undefined}
+                  onClick={() => chooseOrder(option)}
+                >
+                  {ORDER_LABELS[option]}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
-      <div className="timeline reel" style={style}>
+      {logs && mode === 'stats' && (
+        <Stats films={mine} logs={logs} landmarkCount={landmarks.size} onSelect={onSelect} />
+      )}
+      {/* Hidden, not removed, behind the stats: the reel keeps its place and its scroll handlers. */}
+      <div className="timeline reel" style={style} hidden={Boolean(logs) && mode === 'stats'}>
         <div ref={scrollerRef} className="scroller" onScroll={handleScroll}>
           {logs ? (
             <div className="track" style={{width: total}}>
@@ -649,6 +775,28 @@ export function Reel({
             </div>
           )}
         </div>
+        {logs && (
+          <p className="reel-legend">
+            <span>
+              <i className="legend-frame" /> On the timeline
+            </span>
+            <span>
+              <i className="legend-frame is-mine" /> Your film, not on the timeline
+            </span>
+            <span>
+              <i className="legend-frame is-pick" /> New pick for you
+            </span>
+            <span>
+              <i className="legend-ribbon" /> On your watchlist
+            </span>
+            <span>
+              <b className="legend-seen">✓</b> Seen, with your stars
+            </span>
+            <span>
+              <b className="legend-liked">♥</b> Liked
+            </span>
+          </p>
+        )}
       </div>
     </div>
   );

@@ -5,13 +5,13 @@ twin of [Retrospin](https://retrospin.vumble.dev). Scroll, drag or use the arrow
 The posters turn as they pass, Cover Flow style. Click a poster to read a short note about the film, watch its
 trailer and explore the films around it.
 
-You can filter by scene, by country and by name, and, once you connect Letterboxd, see which films you have seen,
+You can filter by scene, by country (both behind the Filters button) and by name, and, once you connect Letterboxd, see which films you have seen,
 rated, liked or put on your watchlist.
 
 ![The timeline in the mid-1960s, with Pierrot le Fou marked as seen on Letterboxd](docs/screenshots/timeline.png)
 
-| A film's panel | On a phone |
-| --- | --- |
+| A film's panel                                                                                                                     | On a phone                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | ![Pierrot le Fou's panel: its note, the day it was logged on Letterboxd, the trailer and related films](docs/screenshots/film.png) | <img src="docs/screenshots/phone.png" alt="The timeline in 1960 on a phone" width="200"> |
 
 Three more views show the same films (with the same filters) another way:
@@ -23,8 +23,8 @@ Three more views show the same films (with the same filters) another way:
 - **River**: films per scene over time, as a stream under the eras. A click on a band shows that scene on the
   timeline, around that year.
 
-| Directors | Map | River |
-| --- | --- | --- |
+| Directors                                                                                                                    | Map                                                                                                    | River                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | ![Directors sorted by number of films, from Hitchcock and Kurosawa to Spielberg and Cameron](docs/screenshots/directors.png) | ![The map: one bubble per country, the United States and Europe the largest](docs/screenshots/map.png) | ![The river: films per scene from 1900 to today, under the eras](docs/screenshots/river.png) |
 
 Once Letterboxd is connected, **My reel** is a timeline of the visitor's own films instead: the films they logged,
@@ -34,7 +34,12 @@ from ("Because of Trainspotting"). A pick comes from TMDB's recommendations afte
 the visitor's taste: favorites, likes, high ratings and the films logged lately. A film recommended after several of
 them ranks first, films on the timeline count a third more, and each pick after the first from the same film counts
 30% less, so the picks do not all come from one film. Watchlist films the recommendations lead to move up too. The
-recommendations are kept a week in the browser.
+recommendations are kept a week in the browser. Up next can also be sorted by Letterboxd rating (each card then
+shows it) or by release date, oldest or newest first, decade by decade.
+
+Its **Stats** switch shows fun facts about the visitor's films: films logged, hours watched, the longest streak of
+days in a row, their film night (the weekday they log most), how old a film was when they watched it, and their top
+decades, directors, countries and scenes.
 
 ## Letterboxd
 
@@ -48,9 +53,9 @@ So Retroreel reads the two public sources Letterboxd points members to:
   no CORS headers, so the page reads it through `GET /api/letterboxd?user=`. It refreshes on each visit, so films
   logged after the export show up too.
 
-A film's panel also shows its Letterboxd rating (the average of all members' ratings, out of 5). It comes from the
-film's public page, which `letterboxd.com/tmdb/<TMDB id>/` leads to, read through `GET /api/letterboxd?film=` and
-cached for a day.
+A film's panel also shows its Letterboxd rating (the average of all members' ratings, out of 5), its synopsis and
+its tagline. They come from the film's public page, which `letterboxd.com/tmdb/<TMDB id>/` leads to, read through
+`GET /api/letterboxd?film=` and cached for a day.
 
 Feed entries match timeline films by TMDB id. Export entries have no id: they match by title and year, allowing
 one year of difference (festival premiere against release). Everything stays in the browser's localStorage.
@@ -94,13 +99,13 @@ TMDB build, straight from `scripts/catalog.txt`, without posters. Once the Verce
 
 ## Environment variables
 
-| Name | Used by | What |
-| --- | --- | --- |
-| `TMDB_API_KEY` | API, data script | TMDB v3 API key or v4 read access token |
-| `OWNER_KEY` | API | Any long random string: the site owner's key |
-| `OWNER_LETTERBOXD` | API | The owner's Letterboxd username, whose new films the sync adds |
-| `CRON_SECRET` | API | Any long random string: Vercel Cron sends it to `/api/sync` |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | API, seed script | Added by Vercel when the Upstash Redis store is connected |
+| Name                                   | Used by          | What                                                           |
+| -------------------------------------- | ---------------- | -------------------------------------------------------------- |
+| `TMDB_API_KEY`                         | API, data script | TMDB v3 API key or v4 read access token                        |
+| `OWNER_KEY`                            | API              | Any long random string: the site owner's key                   |
+| `OWNER_LETTERBOXD`                     | API              | The owner's Letterboxd username, whose new films the sync adds |
+| `CRON_SECRET`                          | API              | Any long random string: Vercel Cron sends it to `/api/sync`    |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | API, seed script | Added by Vercel when the Upstash Redis store is connected      |
 
 ## The hand-picked catalog
 
@@ -127,13 +132,13 @@ Scenes (the colors) are defined in `src/scenes.ts`, the era bands in `src/eras.t
 
 ## Keyboard
 
-| Key | Action |
-| --- | --- |
-| Left / Right | Move along the timeline, or to the previous / next film when one is open |
-| Page Up / Page Down | Move by a screen |
-| Home / End | Jump to the start / end |
-| / | Search |
-| Esc | Close the film |
+| Key                 | Action                                                                   |
+| ------------------- | ------------------------------------------------------------------------ |
+| Left / Right        | Move along the timeline, or to the previous / next film when one is open |
+| Page Up / Page Down | Move by a screen                                                         |
+| Home / End          | Jump to the start / end                                                  |
+| /                   | Search                                                                   |
+| Esc                 | Close the film                                                           |
 
 ## Credits
 

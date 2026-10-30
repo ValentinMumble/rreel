@@ -81,28 +81,42 @@ export async function readFeed(user: string) {
   return {username, name, entries};
 }
 
+/** The weighted average of a film's ratings, out of 5, from the data its page gives search engines. */
+function ratingOf(html: string) {
+  const match = /"aggregateRating":(\{[^{}]*\})/.exec(html);
+  if (!match) return {rating: null, count: null};
+  try {
+    const {ratingValue, ratingCount} = JSON.parse(match[1]) as {ratingValue?: unknown; ratingCount?: unknown};
+    return {
+      rating: typeof ratingValue === 'number' ? ratingValue : null,
+      count: typeof ratingCount === 'number' ? ratingCount : null,
+    };
+  } catch {
+    return {rating: null, count: null};
+  }
+}
+
 /**
- * A film's Letterboxd rating: the weighted average of its members' ratings, out of 5, read from the film's page
- * (the data it gives search engines). Null when Letterboxd does not know the film or it has too few ratings yet.
+ * What a film's Letterboxd page says: its rating (null when it has too few ratings yet), its synopsis and its
+ * tagline. Null when Letterboxd does not know the film.
  */
-export async function readRating(tmdbId: number) {
+export async function readFilmPage(tmdbId: number) {
   const response = await fetch(`https://letterboxd.com/tmdb/${tmdbId}/`, {
     headers: {'User-Agent': USER_AGENT, Accept: 'text/html'},
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new HttpError(502, `Letterboxd answered ${response.status}, try again later`);
-  const match = /"aggregateRating":(\{[^{}]*\})/.exec(await response.text());
-  if (!match) return null;
-  try {
-    const {ratingValue, ratingCount} = JSON.parse(match[1]) as {ratingValue?: unknown; ratingCount?: unknown};
-    if (typeof ratingValue !== 'number') return null;
-    return {
-      rating: ratingValue,
-      count: typeof ratingCount === 'number' ? ratingCount : null,
-      // The /tmdb/ address leads to the film's own page, e.g. letterboxd.com/film/mulholland-drive/.
-      url: /letterboxd\.com\/film\//.test(response.url) ? response.url : null,
-    };
-  } catch {
-    return null;
-  }
+  // The /tmdb/ address leads to the film's own page, e.g. letterboxd.com/film/mulholland-drive/.
+  if (!/letterboxd\.com\/film\//.test(response.url)) return null;
+  const html = await response.text();
+  const text = (pattern: RegExp) => {
+    const found = pattern.exec(html)?.[1];
+    return found ? decodeEntities(found).trim() || null : null;
+  };
+  return {
+    ...ratingOf(html),
+    url: response.url,
+    summary: text(/<meta property="og:description" content="([^"]*)"/),
+    tagline: text(/<h4 class="tagline">([^<]*)</),
+  };
 }

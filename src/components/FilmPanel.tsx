@@ -1,7 +1,8 @@
 import {useEffect, useRef, useState} from 'react';
-import {fetchLetterboxdRating, type LetterboxdRating, type RelatedFilm} from '../api';
+import type {LetterboxdPage, RelatedFilm} from '../api';
 import {countryName, flag} from '../countries';
 import {backdrop, poster} from '../images';
+import {cachedPage, loadPage} from '../letterboxdPages';
 import {starText, type FilmLog} from '../logs';
 import {SCENES} from '../scenes';
 import {cssVars} from '../style';
@@ -47,26 +48,20 @@ function formatRuntime(minutes: number) {
   return hours ? `${hours} h ${String(minutes % 60).padStart(2, '0')}` : `${minutes} min`;
 }
 
-// Answers stay for the visit, so going back to a film shows its rating at once.
-const ratingCache = new Map<number, LetterboxdRating>();
 /** "1.4M", "28K". */
 const COMPACT = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
 
-/** The film's average rating on Letterboxd, once Letterboxd answers. Nothing when it has none. */
-function LetterboxdAverage({tmdbId}: {tmdbId: number}) {
-  const [answer, setAnswer] = useState(() => ratingCache.get(tmdbId) ?? null);
+/** What Letterboxd says about the film, once it answers: null until then. */
+function useLetterboxdPage(tmdbId: number | null) {
+  const [answer, setAnswer] = useState<{tmdbId: number; page: LetterboxdPage} | null>(null);
 
   useEffect(() => {
-    if (ratingCache.has(tmdbId)) return;
+    if (tmdbId === null || cachedPage(tmdbId)) return;
     let cancelled = false;
     const load = async () => {
-      try {
-        const found = await fetchLetterboxdRating(tmdbId);
-        ratingCache.set(tmdbId, found);
-        if (!cancelled) setAnswer(found);
-      } catch {
-        // No rating shown: the panel works without it.
-      }
+      // Null when Letterboxd could not be read: the panel works without it.
+      const page = await loadPage(tmdbId);
+      if (page && !cancelled) setAnswer({tmdbId, page});
     };
     void load();
     return () => {
@@ -74,7 +69,13 @@ function LetterboxdAverage({tmdbId}: {tmdbId: number}) {
     };
   }, [tmdbId]);
 
-  if (answer?.rating == null) return null;
+  if (tmdbId === null) return null;
+  return cachedPage(tmdbId) ?? (answer?.tmdbId === tmdbId ? answer.page : null);
+}
+
+/** The film's average rating on Letterboxd. Nothing when it has none. */
+function LetterboxdAverage({tmdbId, answer}: {tmdbId: number; answer: LetterboxdPage}) {
+  if (answer.rating === null) return null;
   const count = answer.count ? `, from ${answer.count.toLocaleString('en-GB')} ratings` : '';
   return (
     <a
@@ -168,6 +169,7 @@ export function FilmPanel({
     }
   };
   const still = backdrop(tmdb?.backdrop);
+  const letterboxd = useLetterboxdPage(tmdb?.id ?? null);
 
   useEffect(() => {
     // Opened from the search box (Enter steps through matches): leave the focus there.
@@ -237,7 +239,7 @@ export function FilmPanel({
             <h2 id="panel-title">{film.title}</h2>
             {film.originalTitle && <p className="panel-original">{film.originalTitle}</p>}
             <p className="panel-artist">{film.directors.join(', ')}</p>
-            {tmdb && <LetterboxdAverage key={tmdb.id} tmdbId={tmdb.id} />}
+            {tmdb && letterboxd && <LetterboxdAverage tmdbId={tmdb.id} answer={letterboxd} />}
           </div>
         </div>
 
@@ -265,6 +267,13 @@ export function FilmPanel({
         </div>
 
         {film.note && <p className="panel-note">{film.note}</p>}
+
+        {letterboxd?.summary && (
+          <div className="panel-summary">
+            {letterboxd.tagline && <p className="panel-tagline">{letterboxd.tagline}</p>}
+            <p>{letterboxd.summary}</p>
+          </div>
+        )}
 
         {log && <LogBox log={log} />}
         {log === null && <p className="panel-unseen">Not in your Letterboxd films yet.</p>}

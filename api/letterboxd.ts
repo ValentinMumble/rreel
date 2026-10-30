@@ -1,13 +1,13 @@
 import {clientIp, handle, HttpError, json} from './_lib/http.js';
-import {readFeed, readRating, USERNAME} from './_lib/letterboxd.js';
+import {readFeed, readFilmPage, USERNAME} from './_lib/letterboxd.js';
 import {rateLimit} from './_lib/store.js';
 
 /**
  * GET /api/letterboxd?user=: the member's latest diary entries, read from their public RSS feed, each with the
  * film's TMDB id. The feed has no CORS headers, so the page reads it through here. Cached for 10 minutes.
  *
- * GET /api/letterboxd?film=<TMDB id>: the film's Letterboxd rating, from its page. Cached for a day. It shares this
- * function with the feed: the Hobby plan allows 12 functions per deployment.
+ * GET /api/letterboxd?film=<TMDB id>: the film's Letterboxd rating, synopsis and tagline, from its page. Cached for a
+ * day. It shares this function with the feed: the Hobby plan allows 12 functions per deployment.
  */
 export function GET(request: Request) {
   return handle(async () => {
@@ -16,8 +16,8 @@ export function GET(request: Request) {
       const tmdbId = Number(params.get('film'));
       if (!Number.isInteger(tmdbId) || tmdbId <= 0) throw new HttpError(400, 'Give a TMDB film id');
       await rateLimit(`letterboxd-film:${clientIp(request)}`, 600, 3600);
-      const found = await readRating(tmdbId);
-      return json(found ?? {rating: null, count: null, url: null}, {
+      const found = await readFilmPage(tmdbId);
+      return json(found ?? {rating: null, count: null, url: null, summary: null, tagline: null}, {
         headers: {'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800'},
       });
     }
