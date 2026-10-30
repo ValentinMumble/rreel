@@ -32,6 +32,8 @@ const cache = load();
 const waiting = new Map<number, Promise<LetterboxdPage | null>>();
 /** Films whose page could not be read during this visit. */
 const failed = new Set<number>();
+/** The lists showing pages, told when one more arrives (from the film panel too). */
+const listeners = new Set<() => void>();
 
 function save() {
   try {
@@ -56,6 +58,7 @@ export function loadPage(tmdbId: number): Promise<LetterboxdPage | null> {
       const page = await fetchLetterboxdPage(tmdbId);
       cache.set(tmdbId, {at: Date.now(), page});
       save();
+      for (const listener of listeners) listener();
       return page;
     } catch {
       failed.add(tmdbId);
@@ -68,12 +71,24 @@ export function loadPage(tmdbId: number): Promise<LetterboxdPage | null> {
   return request;
 }
 
-/** The pages of these films, read a few at a time while `enabled`, with how many have answered. */
+/**
+ * The pages of these films this browser has, with how many have answered. The missing ones are read a few at a time
+ * while `enabled`.
+ */
 export function useLetterboxdPages(tmdbIds: number[], enabled: boolean) {
   const [version, setVersion] = useState(0);
-  const idsKey = enabled ? tmdbIds.join(',') : '';
+  const idsKey = tmdbIds.join(',');
 
   useEffect(() => {
+    const listener = () => setVersion(current => current + 1);
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return;
     const queue = idsKey
       .split(',')
       .filter(Boolean)
@@ -91,7 +106,7 @@ export function useLetterboxdPages(tmdbIds: number[], enabled: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [idsKey]);
+  }, [idsKey, enabled]);
 
   return useMemo(() => {
     void version; // One more film answered.

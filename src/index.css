@@ -2905,7 +2905,14 @@ p.lb-status {
   flex: none;
 }
 
+/* Narrow columns, one per film, each film spanning as many as there are rows: the rows interleave. */
+.reel .year-grid {
+  grid-auto-columns: calc((var(--card-w) + var(--gap-x)) / var(--rows));
+  column-gap: 0;
+}
+
 .reel-cell {
+  width: var(--card-w);
   min-width: 0;
 }
 

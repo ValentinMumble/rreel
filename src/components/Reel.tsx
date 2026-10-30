@@ -311,31 +311,27 @@ export function Reel({
     const ratingOf = (item: Item) => (item.film.tmdb ? ratings.pages.get(item.film.tmdb.id)?.rating : null) ?? null;
     const byDate = (first: Item, second: Item) => first.film.date.localeCompare(second.film.date);
     const byScore = (first: Item & {score: number}, second: Item & {score: number}) => second.score - first.score;
-    if (order === 'rating') {
-      // Highest rated first, the films with no rating (yet) last; each card shows its rating.
-      return [...nextItems]
-        .sort((first, second) => (ratingOf(second) ?? -1) - (ratingOf(first) ?? -1) || byScore(first, second))
-        .map(item => {
-          const rating = ratingOf(item);
-          if (rating === null) return item;
-          const stars = `★ ${rating.toFixed(1)}`;
-          const reason = item.reason
-            ? {
-                text: `${stars} · ${item.reason.text}`,
-                detail: `${rating.toFixed(2)} on Letterboxd. ${item.reason.detail}`,
-              }
-            : {text: `${stars} on Letterboxd`, detail: `${rating.toFixed(2)} out of 5 on Letterboxd`};
-          return {...item, reason};
-        });
-    }
-    // Best match first (the watchlist films no seed leads to last, newest first), or by release date.
-    return [...nextItems].sort((first, second) =>
-      order === 'oldest'
-        ? byDate(first, second) || byScore(first, second)
-        : order === 'newest'
-          ? byDate(second, first) || byScore(first, second)
-          : byScore(first, second) || byDate(second, first),
+    // Highest rated first (the films with no rating yet last), best match first (the watchlist films no seed leads
+    // to last, newest first), or by release date.
+    const sorted = [...nextItems].sort((first, second) =>
+      order === 'rating'
+        ? (ratingOf(second) ?? -1) - (ratingOf(first) ?? -1) || byScore(first, second)
+        : order === 'oldest'
+          ? byDate(first, second) || byScore(first, second)
+          : order === 'newest'
+            ? byDate(second, first) || byScore(first, second)
+            : byScore(first, second) || byDate(second, first),
     );
+    // Each card shows its Letterboxd rating once this browser has it, whatever the order.
+    return sorted.map(item => {
+      const rating = ratingOf(item);
+      if (rating === null) return item;
+      const stars = `★ ${rating.toFixed(1)}`;
+      const reason = item.reason
+        ? {text: `${stars} · ${item.reason.text}`, detail: `${rating.toFixed(2)} on Letterboxd. ${item.reason.detail}`}
+        : {text: `${stars} on Letterboxd`, detail: `${rating.toFixed(2)} out of 5 on Letterboxd`};
+      return {...item, reason};
+    });
   }, [nextItems, ratings, order]);
 
   // The diary: one card per day a film was logged, so a film seen twice shows twice.
@@ -376,6 +372,9 @@ export function Reel({
 
   const metrics = useMemo(() => measure(viewport.width, viewport.height), [viewport]);
   const step = metrics.cardWidth + metrics.gapX;
+  // The rows interleave: each film sits a fraction of a card to the right of the one before, so a month reads in
+  // order from left to right.
+  const slot = step / metrics.rows;
 
   const blocks = useMemo(() => {
     const plan: Omit<Block, 'x' | 'width'>[] = [];
@@ -437,13 +436,13 @@ export function Reel({
     }
     let x = LEAD;
     return plan.map(block => {
-      const columns = Math.ceil(block.items.length / metrics.rows);
-      const width = block.kind === 'today' ? TODAY_WIDTH : columns ? columns * step : metrics.emptyWidth;
+      const count = block.items.length;
+      const width = block.kind === 'today' ? TODAY_WIDTH : count ? (count - 1) * slot + step : metrics.emptyWidth;
       const placed = {...block, x, width};
       x += width;
       return placed;
     });
-  }, [before, diary, upNext, order, metrics, step]);
+  }, [before, diary, upNext, order, metrics, step, slot]);
 
   const last = blocks[blocks.length - 1];
   const total = last.x + last.width + OUTRO_WIDTH;
@@ -533,13 +532,13 @@ export function Reel({
     for (const block of blocksRef.current) {
       const index = block.items.findIndex(item => item.film.id === selectedId);
       if (index < 0) continue;
-      const left = block.x + metrics.gapX / 2 + Math.floor(index / metrics.rows) * step;
+      const left = block.x + metrics.gapX / 2 + index * slot;
       if (left < scroller.scrollLeft || left + metrics.cardWidth > scroller.scrollLeft + scroller.clientWidth) {
         scroller.scrollTo({left: left + metrics.cardWidth / 2 - scroller.clientWidth / 2, behavior: scrollBehavior()});
       }
       return;
     }
-  }, [selectedId, metrics, step]);
+  }, [selectedId, metrics, slot]);
 
   const jumpTo = (block: Block | undefined) => {
     const scroller = scrollerRef.current;
@@ -718,14 +717,16 @@ export function Reel({
                       {block.items.length > 0 && near && (
                         <div className="year-grid">
                           {block.items.map((item, index) => {
-                            const column = Math.floor(index / metrics.rows);
-                            const left = block.x + metrics.gapX / 2 + column * step;
+                            const left = block.x + metrics.gapX / 2 + index * slot;
                             if (left + step < windowStart || left > windowEnd) return null;
                             return (
                               <div
                                 key={item.key}
                                 className="reel-cell"
-                                style={{gridColumn: column + 1, gridRow: (index % metrics.rows) + 1}}
+                                style={{
+                                  gridColumn: `${index + 1} / span ${metrics.rows}`,
+                                  gridRow: (index % metrics.rows) + 1,
+                                }}
                               >
                                 <FilmCard
                                   film={item.film}
