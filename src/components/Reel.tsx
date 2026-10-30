@@ -617,17 +617,17 @@ export function Reel({
         </div>
         {logs && mode === 'reel' && (
           <div className="reel-controls">
-            {/* A drop-down for the years, so the toolbar fits on one line. */}
+            {/* A drop-down for the years, so the toolbar fits on one line; Today has its own button. */}
             <select
               className="reel-select"
               aria-label="Jump to"
               title="Jump to"
-              value={current === 'next' ? 'today' : current === 'gap' ? '' : current}
+              value={current === 'before' || /^\d{4}$/.test(current) ? current : ''}
               onChange={event => {
                 const target = event.target.value;
                 jumpTo(
-                  target === 'before' || target === 'today'
-                    ? blocks.find(block => block.kind === target)
+                  target === 'before'
+                    ? blocks.find(block => block.kind === 'before')
                     : blocks.find(block => block.year === Number(target)),
                 );
               }}
@@ -641,8 +641,15 @@ export function Reel({
                   {year}
                 </option>
               ))}
-              <option value="today">Today</option>
             </select>
+            <button
+              type="button"
+              className="toggle"
+              title="Back to today, between your diary and up next"
+              onClick={() => jumpTo(blocks.find(block => block.kind === 'today'))}
+            >
+              Today
+            </button>
             <div className="view-switch" role="group" aria-label="Up next shows">
               {(Object.keys(NEXT_LABELS) as Next[]).map(option => (
                 <button key={option} type="button" aria-pressed={next === option} onClick={() => chooseNext(option)}>
