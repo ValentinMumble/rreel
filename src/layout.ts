@@ -42,13 +42,16 @@ export function measure(width: number, height: number): Metrics {
   const erasHeight = 66;
   const axisHeight = compact ? 40 : 46;
   const available = height - erasHeight - axisHeight - 12;
-  let cardWidth = compact ? 112 : 142;
-  if (available < cardWidth * POSTER_RATIO + TEXT_HEIGHT) {
-    cardWidth = Math.max(72, Math.floor((available - TEXT_HEIGHT) / POSTER_RATIO));
-  }
+  // The cards fill the height: as many rows as fit cards at least `smallest` wide, each card as large as the
+  // height then allows, up to `largest`.
+  const smallest = compact ? 96 : 124;
+  const largest = compact ? 150 : 240;
+  const widthFor = (rows: number) => ((available - (rows - 1) * gapY) / rows - TEXT_HEIGHT) / POSTER_RATIO;
+  let rows = 1;
+  while (rows < 4 && widthFor(rows + 1) >= smallest) rows += 1;
+  const cardWidth = Math.max(72, Math.min(largest, Math.floor(widthFor(rows))));
   const posterHeight = Math.round(cardWidth * POSTER_RATIO);
   const cardHeight = posterHeight + TEXT_HEIGHT;
-  const rows = Math.min(4, Math.max(1, Math.floor((available + gapY) / (cardHeight + gapY))));
   return {
     compact,
     cardWidth,

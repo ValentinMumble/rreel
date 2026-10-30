@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {applyTheme, FONT_PAIRINGS, loadFonts, PALETTES, storedTheme} from '../themes';
+import {applyTheme, PALETTES, storedTheme} from '../themes';
 
 export function ThemePicker() {
   const [open, setOpen] = useState(false);
@@ -8,8 +8,6 @@ export function ThemePicker() {
 
   useEffect(() => {
     if (!open) return;
-    // Load every pairing's fonts so each name previews in its own type.
-    FONT_PAIRINGS.forEach(loadFonts);
     const onClick = (event: MouseEvent) => {
       if (event.target instanceof Node && !pickerRef.current?.contains(event.target)) setOpen(false);
     };
@@ -35,9 +33,9 @@ export function ThemePicker() {
       <button
         type="button"
         className="theme-button"
-        aria-label="Change colors and fonts"
+        aria-label="Change colors"
         aria-expanded={open}
-        title="Colors and fonts"
+        title="Colors"
         onClick={() => setOpen(value => !value)}
       />
       {open && (
@@ -61,26 +59,6 @@ export function ThemePicker() {
                 <span>
                   <span className="theme-name">{palette.name}</span>
                   <span className="theme-description">{palette.description}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-          <p className="theme-section">Type</p>
-          <div role="radiogroup" aria-label="Type">
-            {FONT_PAIRINGS.map(pairing => (
-              <button
-                key={pairing.id}
-                type="button"
-                role="radio"
-                aria-checked={pairing.id === theme.fonts}
-                className="theme-option"
-                onClick={() => choose({fonts: pairing.id})}
-              >
-                <span>
-                  <span className="theme-name" style={{fontFamily: pairing.displayFont}}>
-                    {pairing.name}
-                  </span>
-                  <span className="theme-description">{pairing.description}</span>
                 </span>
               </button>
             ))}

@@ -41,8 +41,8 @@ export const FilmCard = memo(function FilmCard({film, log, selected, dimmed, onS
           {path ? (
             <img
               src={poster(path, 'w342')!}
-              srcSet={`${poster(path, 'w185')} 185w, ${poster(path, 'w342')} 342w`}
-              sizes="(max-width: 640px) 112px, 142px"
+              srcSet={`${poster(path, 'w185')} 185w, ${poster(path, 'w342')} 342w, ${poster(path, 'w500')} 500w`}
+              sizes="(max-width: 640px) 150px, 240px"
               alt=""
               loading="lazy"
               decoding="async"

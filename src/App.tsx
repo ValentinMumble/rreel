@@ -58,11 +58,11 @@ const Reel = lazy(async () => ({default: (await import('./components/Reel')).Ree
 type View = 'timeline' | 'directors' | 'map' | 'river' | 'reel';
 
 const VIEWS: {id: View; label: string; icon: string}[] = [
+  {id: 'reel', label: 'My reel', icon: '◐'},
   {id: 'timeline', label: 'Timeline', icon: '↔'},
   {id: 'directors', label: 'Directors', icon: '☰'},
   {id: 'map', label: 'Map', icon: '◍'},
   {id: 'river', label: 'River', icon: '≈'},
-  {id: 'reel', label: 'My reel', icon: '◐'},
 ];
 
 const VIEW_KEY = 'retroreel.view';

@@ -21,14 +21,18 @@
   --overlay: rgba(18, 12, 12, 0.78);
   --window: rgba(245, 236, 228, 0.06);
   --scene-text: 100%;
-  --font-display: 'Anton', Impact, 'Arial Narrow', sans-serif;
-  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  /* The system font: San Francisco on macOS and iOS, the device's own font elsewhere. */
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Corners of the posters, and of the small poster thumbnails. */
+  --poster-radius: 8px;
+  --thumb-radius: 5px;
 }
 
-/* Themes: a color palette and a font pairing, chosen apart (src/themes.ts). Velvet colors and Poster type
-   are the defaults above; the others override the same variables. All palettes are dark. */
+/* Themes: color palettes (src/themes.ts). Velvet is the default above; the others override the same variables.
+   All palettes are dark. */
 
 :root[data-palette='noir'] {
   --bg: #0c0c0d;
@@ -132,42 +136,6 @@
   --window: rgba(91, 157, 255, 0.08);
 }
 
-:root[data-font='serif'] {
-  --font-display: 'DM Serif Display', Georgia, serif;
-  --font-body: 'Source Serif 4', Georgia, serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
-}
-
-:root[data-font='groovy'] {
-  --font-display: 'Shrikhand', 'Cooper Black', serif;
-  --font-body: 'Work Sans', system-ui, sans-serif;
-  --font-mono: 'DM Mono', ui-monospace, Menlo, monospace;
-}
-
-:root[data-font='retro'] {
-  --font-display: 'Audiowide', 'Arial Black', sans-serif;
-  --font-body: 'Space Grotesk', system-ui, sans-serif;
-  --font-mono: 'Space Mono', ui-monospace, Menlo, monospace;
-}
-
-:root[data-font='typewriter'] {
-  --font-display: 'Rubik Mono One', 'Arial Black', sans-serif;
-  --font-body: 'Courier Prime', 'Courier New', monospace;
-  --font-mono: 'Courier Prime', 'Courier New', monospace;
-}
-
-:root[data-font='editorial'] {
-  --font-display: 'Playfair Display', Georgia, serif;
-  --font-body: 'Karla', system-ui, sans-serif;
-  --font-mono: 'Fira Code', ui-monospace, Menlo, monospace;
-}
-
-:root[data-font='signage'] {
-  --font-display: 'Bungee', 'Arial Black', sans-serif;
-  --font-body: 'Rubik', system-ui, sans-serif;
-  --font-mono: 'Roboto Mono', ui-monospace, Menlo, monospace;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -230,6 +198,7 @@ kbd {
   border: 0;
   background: none;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 22px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -293,10 +262,12 @@ kbd {
 }
 
 .finder,
+/* Pushed to the right edge, also in the views where the decade buttons are hidden. */
 .actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 }
 
 .finder .filters-button {
@@ -546,7 +517,7 @@ kbd {
   margin: 10px 0 18px;
   font-family: var(--font-display);
   font-size: clamp(42px, 7.5vh, 78px);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 0.95;
   text-transform: uppercase;
 }
@@ -649,6 +620,7 @@ kbd {
 
 .year.is-decade .year-label {
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 22px;
   line-height: 1;
   color: var(--accent);
@@ -679,6 +651,7 @@ kbd {
   bottom: 2%;
   left: calc(var(--gap-x) / 2);
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: min(44vh, 400px);
   line-height: 0.8;
   white-space: nowrap;
@@ -725,7 +698,7 @@ kbd {
   inset: 0;
   z-index: 2;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: var(--poster-radius);
   background: var(--bg-raised);
   box-shadow:
     0 14px 24px -14px var(--shadow),
@@ -756,6 +729,7 @@ kbd {
   padding: 12px 12px 16px;
   background: linear-gradient(140deg, color-mix(in srgb, var(--scene) 55%, #111), #111 80%);
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 19px;
   line-height: 1.05;
   text-transform: uppercase;
@@ -769,7 +743,7 @@ kbd {
   z-index: 1;
   width: 88%;
   height: 90%;
-  border-radius: 2px;
+  border-radius: var(--poster-radius);
   background:
     repeating-linear-gradient(to bottom, transparent 0 5px, #2e2e2e 5px 9px, transparent 9px 12px) left 4px top 0 / 5px
       100% no-repeat,
@@ -1021,7 +995,7 @@ kbd {
   position: relative;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--poster-radius);
   background: var(--bg-raised);
   box-shadow: 0 24px 40px -24px var(--shadow);
 }
@@ -1073,6 +1047,7 @@ kbd {
 
 .lb-score-value {
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 36px;
   line-height: 0.9;
 }
@@ -1163,7 +1138,7 @@ kbd {
   margin: 8px 0 4px;
   font-family: var(--font-display);
   font-size: 30px;
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.02;
   text-transform: uppercase;
 }
@@ -1358,7 +1333,8 @@ kbd {
   color: var(--ink);
 }
 
-.film-links .letterboxd-link {
+.film-links .letterboxd-link,
+.film-links .stremio-link {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1368,8 +1344,27 @@ kbd {
   text-decoration: none;
 }
 
-.film-links .letterboxd-link:hover {
+.film-links .letterboxd-link:hover,
+.film-links .stremio-link:hover {
   text-decoration: underline;
+}
+
+/* Stremio's mark: a white play sign on its purple */
+.stremio-mark {
+  position: relative;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: #8a5aab;
+}
+
+.stremio-mark::after {
+  content: '';
+  position: absolute;
+  inset: 4px 3px 4px 5px;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 .panel-keys {
@@ -1545,7 +1540,7 @@ button.explore-item:hover {
   flex: none;
   width: 34px;
   height: 51px;
-  border-radius: 3px;
+  border-radius: var(--thumb-radius);
   object-fit: cover;
 }
 
@@ -1638,7 +1633,7 @@ button.explore-item:hover {
   flex: none;
   width: 34px;
   height: 51px;
-  border-radius: 3px;
+  border-radius: var(--thumb-radius);
 }
 
 .view-tooltip b {
@@ -1897,7 +1892,7 @@ button.explore-item:hover {
   margin: 0;
   font-family: var(--font-display);
   font-size: 24px;
-  font-weight: 400;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
@@ -1975,7 +1970,7 @@ button.explore-item:hover {
   flex: none;
   width: 40px;
   height: 60px;
-  border-radius: 3px;
+  border-radius: var(--thumb-radius);
   background: var(--bg-raised);
   object-fit: cover;
 }
@@ -2023,7 +2018,7 @@ button.explore-item:hover {
   flex: none;
   width: 84px;
   height: 126px;
-  border-radius: 4px;
+  border-radius: var(--thumb-radius);
   object-fit: cover;
 }
 
@@ -2480,7 +2475,7 @@ p.lb-status {
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--thumb-radius);
   background: color-mix(in srgb, var(--scene) 55%, var(--bg-raised));
   box-shadow:
     0 4px 10px -4px var(--shadow),
@@ -2633,6 +2628,7 @@ p.lb-status {
   left: 20px;
   margin: 0;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: clamp(40px, 10vh, 110px);
   line-height: 1;
   color: var(--ink);
@@ -2693,7 +2689,7 @@ p.lb-status {
   width: 100%;
   height: auto;
   aspect-ratio: 2 / 3;
-  border-radius: 3px;
+  border-radius: var(--thumb-radius);
   object-fit: cover;
 }
 
@@ -2993,6 +2989,7 @@ p.lb-status {
 
 .stats-value {
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 40px;
   line-height: 1;
   color: var(--ink);
@@ -3018,7 +3015,7 @@ p.lb-status {
   margin: 0 0 4px;
   font-family: var(--font-display);
   font-size: 24px;
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.1;
   text-transform: uppercase;
   color: var(--ink);
@@ -3205,7 +3202,7 @@ p.lb-status {
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--thumb-radius);
   background: var(--bg);
   box-shadow: 0 0 0 1px var(--edge);
   cursor: pointer;

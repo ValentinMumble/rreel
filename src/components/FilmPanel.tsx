@@ -339,6 +339,17 @@ export function FilmPanel({
               <span className="lb-dots" aria-hidden="true" />
               Letterboxd
             </a>
+            {tmdb.imdbId && (
+              // Stremio knows films by their IMDb id; this opens the film's streams in the app.
+              <a
+                className="stremio-link"
+                href={`stremio:///detail/movie/${tmdb.imdbId}/${tmdb.imdbId}`}
+                title="Open in the Stremio app"
+              >
+                <span className="stremio-mark" aria-hidden="true" />
+                Stremio
+              </a>
+            )}
             <a href={`https://www.themoviedb.org/movie/${tmdb.id}`} target="_blank" rel="noreferrer">
               TMDB
             </a>
