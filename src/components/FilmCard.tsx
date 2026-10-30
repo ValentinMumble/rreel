@@ -11,6 +11,8 @@ interface FilmCardProps {
   selected: boolean;
   dimmed: boolean;
   onSelect: (id: string) => void;
+  /** For a film to watch next: why it is suggested, in place of the director. */
+  reason?: {text: string; detail: string};
 }
 
 function logTitle(log: FilmLog) {
@@ -20,12 +22,14 @@ function logTitle(log: FilmLog) {
   return parts.join(', ');
 }
 
-export const FilmCard = memo(function FilmCard({film, log, selected, dimmed, onSelect}: FilmCardProps) {
+export const FilmCard = memo(function FilmCard({film, log, selected, dimmed, onSelect, reason}: FilmCardProps) {
   const path = film.tmdb?.poster;
+  // A suggested film that is not in the visitor's Letterboxd films (not even on the watchlist) is a new pick.
+  const isNewPick = Boolean(reason) && !log;
   return (
     <button
       type="button"
-      className={`card${selected ? ' is-selected' : ''}${dimmed ? ' is-dimmed' : ''}${film.personal ? ' is-personal' : ''}`}
+      className={`card${selected ? ' is-selected' : ''}${dimmed ? ' is-dimmed' : ''}${film.personal ? ' is-personal' : ''}${isNewPick ? ' is-pick' : ''}`}
       data-film={film.id}
       style={cssVars({'--scene': SCENES[film.scene].color})}
       onClick={() => onSelect(film.id)}
@@ -48,6 +52,7 @@ export const FilmCard = memo(function FilmCard({film, log, selected, dimmed, onS
             <span className="sleeve-blank">{film.title}</span>
           )}
           {log?.watchlist && <span className="ribbon" title="On your watchlist" />}
+          {isNewPick && <span className="pick-tag">For you</span>}
         </span>
         {log?.watched && (
           <span className={`seen${log.favorite ? ' is-favorite' : ''}`} title={logTitle(log)}>
@@ -57,7 +62,13 @@ export const FilmCard = memo(function FilmCard({film, log, selected, dimmed, onS
         )}
       </span>
       <span className="card-title">{film.title}</span>
-      <span className="card-artist">{film.directors.join(', ')}</span>
+      {reason ? (
+        <span className="card-artist card-reason" title={reason.detail}>
+          {reason.text}
+        </span>
+      ) : (
+        <span className="card-artist">{film.directors.join(', ')}</span>
+      )}
     </button>
   );
 });

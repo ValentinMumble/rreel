@@ -1039,6 +1039,75 @@ kbd {
   color: var(--muted);
 }
 
+/* The film's Letterboxd rating: the average, a star bar filled to it, and how many members rated it */
+
+.lb-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 8px 14px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--lb-green) 40%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--lb-green) 9%, transparent);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+
+.lb-score:hover {
+  border-color: var(--lb-green);
+  background: color-mix(in srgb, var(--lb-green) 16%, transparent);
+}
+
+.lb-score-value {
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 0.9;
+}
+
+.lb-score-side {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lb-stars {
+  position: relative;
+  width: max-content;
+  font-size: 17px;
+  line-height: 1;
+  letter-spacing: 2px;
+  color: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.lb-stars::before,
+.lb-stars::after {
+  content: '★★★★★';
+}
+
+.lb-stars::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill);
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--lb-green);
+}
+
+.lb-score-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .country-tag,
 .scene-tag {
   padding: 2px 9px;
@@ -2256,7 +2325,8 @@ p.lb-status {
 
 .directors-view,
 .map-view,
-.river-view {
+.river-view,
+.reel-view {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -2741,4 +2811,77 @@ p.lb-status {
     margin: 0 16px 12px;
     padding: 0;
   }
+}
+
+/* My reel: the visitor's diary month by month, then today, then what to watch next */
+
+.reel-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.reel-controls .view-switch {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.reel-lead {
+  flex: none;
+}
+
+.reel-cell {
+  min-width: 0;
+}
+
+.year.reel-today .year-head {
+  border-top-color: var(--accent);
+}
+
+.year.reel-today::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--axis-h) - 4px);
+  bottom: 18px;
+  left: calc(var(--gap-x) / 2 + 1px);
+  width: 2px;
+  background: linear-gradient(180deg, var(--accent), transparent);
+  pointer-events: none;
+}
+
+.year.reel-gap .year-label {
+  letter-spacing: 0.1em;
+}
+
+.reel .outro {
+  padding-top: var(--eras-h);
+}
+
+.card-reason {
+  color: var(--accent);
+}
+
+.pick-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 3;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-scene);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.card.is-pick.is-personal .sleeve {
+  outline-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.card.is-pick.is-personal .card-title {
+  color: var(--ink);
 }

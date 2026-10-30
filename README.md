@@ -27,6 +27,15 @@ Three more views show the same films (with the same filters) another way:
 | --- | --- | --- |
 | ![Directors sorted by number of films, from Hitchcock and Kurosawa to Spielberg and Cameron](docs/screenshots/directors.png) | ![The map: one bubble per country, the United States and Europe the largest](docs/screenshots/map.png) | ![The river: films per scene from 1900 to today, under the eras](docs/screenshots/river.png) |
 
+Once Letterboxd is connected, **My reel** is a timeline of the visitor's own films instead: the films they logged,
+month by month (after their favorite, liked and best rated films from before they kept a diary), then today, then
+what to watch next. Up next mixes their watchlist with 40 new picks, best match first, each with the film it comes
+from ("Because of Trainspotting"). A pick comes from TMDB's recommendations after the 30 films that say most about
+the visitor's taste: favorites, likes, high ratings and the films logged lately. A film recommended after several of
+them ranks first, films on the timeline count a third more, and each pick after the first from the same film counts
+30% less, so the picks do not all come from one film. Watchlist films the recommendations lead to move up too. The
+recommendations are kept a week in the browser.
+
 ## Letterboxd
 
 Letterboxd has no open API: access is by application only, and Letterboxd does not grant it to personal projects.
@@ -38,6 +47,10 @@ So Retroreel reads the two public sources Letterboxd points members to:
 - **The profile's RSS feed**, which holds the latest 50 diary entries, each with the film's TMDB id. The feed has
   no CORS headers, so the page reads it through `GET /api/letterboxd?user=`. It refreshes on each visit, so films
   logged after the export show up too.
+
+A film's panel also shows its Letterboxd rating (the average of all members' ratings, out of 5). It comes from the
+film's public page, which `letterboxd.com/tmdb/<TMDB id>/` leads to, read through `GET /api/letterboxd?film=` and
+cached for a day.
 
 Feed entries match timeline films by TMDB id. Export entries have no id: they match by title and year, allowing
 one year of difference (festival premiere against release). Everything stays in the browser's localStorage.

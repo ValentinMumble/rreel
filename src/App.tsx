@@ -53,14 +53,16 @@ function sortFilms(films: Film[]) {
 const Directors = lazy(async () => ({default: (await import('./components/Directors')).Directors}));
 const WorldMap = lazy(async () => ({default: (await import('./components/WorldMap')).WorldMap}));
 const River = lazy(async () => ({default: (await import('./components/River')).River}));
+const Reel = lazy(async () => ({default: (await import('./components/Reel')).Reel}));
 
-type View = 'timeline' | 'directors' | 'map' | 'river';
+type View = 'timeline' | 'directors' | 'map' | 'river' | 'reel';
 
 const VIEWS: {id: View; label: string; icon: string}[] = [
   {id: 'timeline', label: 'Timeline', icon: '↔'},
   {id: 'directors', label: 'Directors', icon: '☰'},
   {id: 'map', label: 'Map', icon: '◍'},
   {id: 'river', label: 'River', icon: '≈'},
+  {id: 'reel', label: 'My reel', icon: '◐'},
 ];
 
 const VIEW_KEY = 'retroreel.view';
@@ -129,6 +131,8 @@ export default function App() {
   const [layer, setLayer] = useState(storedLayer);
   /** Bumped after each batch of TMDB lookups, so the new films reach the timeline. */
   const [lookups, setLookups] = useState(0);
+  /** The films of "My reel" in its order, for the film panel while it shows. */
+  const [reelFilms, setReelFilms] = useState<Film[]>([]);
 
   const changeView = (next: View) => {
     setView(next);
@@ -246,10 +250,12 @@ export default function App() {
   const otherSeenShown = layer || mine.has('seen') || mine.has('liked');
   const otherWatchlistShown = mine.has('watchlist');
   const personalShown = otherSeenShown || otherWatchlistShown;
+  // My reel shows them all: the diary, the watchlist and what the picks come from.
+  const lookUp = personalShown || view === 'reel';
 
   // The films not looked up yet come from TMDB, 40 at a time, each batch shown as it arrives.
   useEffect(() => {
-    if (!personalShown || missing.length === 0) return;
+    if (!lookUp || missing.length === 0) return;
     let cancelled = false;
     const run = async () => {
       try {
@@ -266,18 +272,22 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [personalShown, missing]);
+  }, [lookUp, missing]);
+
+  /** Every looked-up film of the visitor that is not in the catalog. */
+  const personalAll = useMemo(() => {
+    void lookups; // A new batch of looked-up films: build the layer again.
+    return missing.length ? personalFilms(missing, allFilms) : NO_LAYER;
+  }, [missing, allFilms, lookups]);
 
   const personal = useMemo(() => {
-    void lookups; // A new batch of looked-up films: build the layer again.
     if (!personalShown) return NO_LAYER;
-    const built = personalFilms(missing, allFilms);
     const shown = (film: Film) => {
-      const log = built.logs.get(film.id);
+      const log = personalAll.logs.get(film.id);
       return log?.watched ? otherSeenShown : otherWatchlistShown;
     };
-    return {...built, films: built.films.filter(shown)};
-  }, [personalShown, otherSeenShown, otherWatchlistShown, missing, allFilms, lookups]);
+    return {...personalAll, films: personalAll.films.filter(shown)};
+  }, [personalShown, otherSeenShown, otherWatchlistShown, personalAll]);
 
   /** The visitor's other seen films: the ones "My other films" adds. */
   const otherSeen = useMemo(() => missing.filter(film => film.watched), [missing]);
@@ -290,9 +300,14 @@ export default function App() {
   const logs = useMemo(() => {
     if (!letterboxd || !allFilms.length) return null;
     const matched = new Map(matchLogs(allFilms, letterboxd));
-    for (const [id, log] of personal.logs) matched.set(id, log);
+    for (const [id, log] of personalAll.logs) matched.set(id, log);
     return matched;
-  }, [allFilms, letterboxd, personal]);
+  }, [allFilms, letterboxd, personalAll]);
+
+  const reelSource = useMemo(
+    () => (personalAll.films.length ? [...allFilms, ...personalAll.films] : allFilms),
+    [allFilms, personalAll],
+  );
 
   const mineCounts = useMemo(() => {
     const counts = {seen: 0, unseen: 0, liked: 0, watchlist: 0};
@@ -339,6 +354,14 @@ export default function App() {
     [timelineFilms],
   );
 
+  /** The scene and country filters, which every view follows. */
+  const passes = useCallback(
+    (film: Film) =>
+      (activeScenes.size === 0 || activeScenes.has(film.scene)) &&
+      (activeCountries.size === 0 || (film.country !== null && activeCountries.has(film.country))),
+    [activeScenes, activeCountries],
+  );
+
   const films = useMemo(() => {
     const keep = (film: Film) => {
       if (mine.size === 0 || !logs) return true;
@@ -350,15 +373,11 @@ export default function App() {
         (mine.has('watchlist') && Boolean(log?.watchlist))
       );
     };
-    return timelineFilms.filter(
-      film =>
-        (activeScenes.size === 0 || activeScenes.has(film.scene)) &&
-        keep(film) &&
-        (activeCountries.size === 0 || (film.country !== null && activeCountries.has(film.country))),
-    );
-  }, [timelineFilms, activeScenes, mine, activeCountries, logs]);
+    return timelineFilms.filter(film => passes(film) && keep(film));
+  }, [timelineFilms, passes, mine, logs]);
 
-  const selected = timelineFilms.find(film => film.id === selectedId) ?? null;
+  const selected =
+    timelineFilms.find(film => film.id === selectedId) ?? reelFilms.find(film => film.id === selectedId) ?? null;
   // The light-up belongs to the film that turned it on: opening another film or closing the panel ends it.
   const litIds = lit && lit.seedId === selectedId ? lit.ids : null;
   // Search highlights instead of hiding: matching films stay bright, the others dim.
@@ -397,18 +416,20 @@ export default function App() {
     setSelectedId(next.id);
     timelineRef.current?.scrollToFilm(next.id);
   };
-  const selectedIndex = films.findIndex(film => film.id === selectedId);
+  // The panel's previous and next follow the view: My reel has its own order.
+  const stepFilms = view === 'reel' ? reelFilms : films;
+  const selectedIndex = stepFilms.findIndex(film => film.id === selectedId);
   const earliest = allFilms[0];
   const latest = allFilms[allFilms.length - 1];
 
   const step = useCallback(
     (offset: 1 | -1) => {
-      const next = films[selectedIndex + offset];
+      const next = stepFilms[selectedIndex + offset];
       if (selectedIndex < 0 || !next) return;
       setSelectedId(next.id);
       timelineRef.current?.scrollToFilm(next.id);
     },
-    [films, selectedIndex],
+    [stepFilms, selectedIndex],
   );
 
   const toggleScene = (scene: SceneKey) => setActiveScenes(current => toggled(current, scene));
@@ -691,7 +712,8 @@ export default function App() {
         ))}
       </div>
 
-      {logs && (
+      {/* My reel is all the visitor's films already: these filters only apply to the other views. */}
+      {logs && view !== 'reel' && (
         <div className="scenes mine" role="group" aria-label="Filter by your Letterboxd films">
           <button
             type="button"
@@ -869,6 +891,20 @@ export default function App() {
             />
           )}
           {view === 'river' && <River films={films} firstYear={years.first} lastYear={years.last} onPick={showScene} />}
+          {view === 'reel' && (
+            <Reel
+              films={reelSource}
+              logs={logs}
+              letterboxd={letterboxd}
+              pending={personalAll.pending}
+              passes={passes}
+              lit={highlighted}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onFilmsChange={setReelFilms}
+              onConnect={() => setDialog('letterboxd')}
+            />
+          )}
         </Suspense>
       )}
 
@@ -877,7 +913,7 @@ export default function App() {
           film={selected}
           log={logs ? (logs.get(selected.id) ?? null) : undefined}
           hasPrevious={selectedIndex > 0}
-          hasNext={selectedIndex >= 0 && selectedIndex < films.length - 1}
+          hasNext={selectedIndex >= 0 && selectedIndex < stepFilms.length - 1}
           sceneActive={activeScenes.size === 1 && activeScenes.has(selected.scene)}
           countryActive={
             selected.country !== null && activeCountries.size === 1 && activeCountries.has(selected.country)

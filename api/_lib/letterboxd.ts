@@ -3,6 +3,8 @@ import {HttpError} from './http.js';
 /** Letterboxd usernames: letters, digits and underscores. */
 export const USERNAME = /^[A-Za-z0-9_]{1,40}$/;
 
+const USER_AGENT = 'Mozilla/5.0 (compatible; retroreel/0.1; +https://retroreel.vumble.dev)';
+
 const ENTITIES: Record<string, string> = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'"};
 
 function decodeEntities(text: string) {
@@ -55,7 +57,7 @@ export async function readFeed(user: string) {
   if (!USERNAME.test(user)) throw new HttpError(400, 'That is not a Letterboxd username');
   const response = await fetch(`https://letterboxd.com/${user}/rss/`, {
     headers: {
-      'User-Agent': 'Mozilla/5.0 (compatible; retroreel/0.1; +https://retroreel.vumble.dev)',
+      'User-Agent': USER_AGENT,
       Accept: 'application/rss+xml, application/xml',
     },
   });
@@ -77,4 +79,30 @@ export async function readFeed(user: string) {
     }))
     .filter(entry => entry.tmdbId > 0 && entry.title);
   return {username, name, entries};
+}
+
+/**
+ * A film's Letterboxd rating: the weighted average of its members' ratings, out of 5, read from the film's page
+ * (the data it gives search engines). Null when Letterboxd does not know the film or it has too few ratings yet.
+ */
+export async function readRating(tmdbId: number) {
+  const response = await fetch(`https://letterboxd.com/tmdb/${tmdbId}/`, {
+    headers: {'User-Agent': USER_AGENT, Accept: 'text/html'},
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new HttpError(502, `Letterboxd answered ${response.status}, try again later`);
+  const match = /"aggregateRating":(\{[^{}]*\})/.exec(await response.text());
+  if (!match) return null;
+  try {
+    const {ratingValue, ratingCount} = JSON.parse(match[1]) as {ratingValue?: unknown; ratingCount?: unknown};
+    if (typeof ratingValue !== 'number') return null;
+    return {
+      rating: ratingValue,
+      count: typeof ratingCount === 'number' ? ratingCount : null,
+      // The /tmdb/ address leads to the film's own page, e.g. letterboxd.com/film/mulholland-drive/.
+      url: /letterboxd\.com\/film\//.test(response.url) ? response.url : null,
+    };
+  } catch {
+    return null;
+  }
 }

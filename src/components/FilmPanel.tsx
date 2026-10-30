@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import type {RelatedFilm} from '../api';
+import {fetchLetterboxdRating, type LetterboxdRating, type RelatedFilm} from '../api';
 import {countryName, flag} from '../countries';
 import {backdrop, poster} from '../images';
 import {starText, type FilmLog} from '../logs';
@@ -45,6 +45,57 @@ function formatDate(date: string) {
 function formatRuntime(minutes: number) {
   const hours = Math.floor(minutes / 60);
   return hours ? `${hours} h ${String(minutes % 60).padStart(2, '0')}` : `${minutes} min`;
+}
+
+// Answers stay for the visit, so going back to a film shows its rating at once.
+const ratingCache = new Map<number, LetterboxdRating>();
+/** "1.4M", "28K". */
+const COMPACT = new Intl.NumberFormat('en', {notation: 'compact', maximumFractionDigits: 1});
+
+/** The film's average rating on Letterboxd, once Letterboxd answers. Nothing when it has none. */
+function LetterboxdAverage({tmdbId}: {tmdbId: number}) {
+  const [answer, setAnswer] = useState(() => ratingCache.get(tmdbId) ?? null);
+
+  useEffect(() => {
+    if (ratingCache.has(tmdbId)) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const found = await fetchLetterboxdRating(tmdbId);
+        ratingCache.set(tmdbId, found);
+        if (!cancelled) setAnswer(found);
+      } catch {
+        // No rating shown: the panel works without it.
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [tmdbId]);
+
+  if (answer?.rating == null) return null;
+  const count = answer.count ? `, from ${answer.count.toLocaleString('en-GB')} ratings` : '';
+  return (
+    <a
+      className="lb-score"
+      href={answer.url ?? `https://letterboxd.com/tmdb/${tmdbId}/`}
+      target="_blank"
+      rel="noreferrer"
+      title={`Letterboxd: ${answer.rating.toFixed(2)} out of 5${count}`}
+      aria-label={`Letterboxd rating: ${answer.rating.toFixed(1)} out of 5${count}`}
+    >
+      <span className="lb-score-value">{answer.rating.toFixed(1)}</span>
+      <span className="lb-score-side">
+        <span className="lb-stars" style={cssVars({'--fill': `${(answer.rating / 5) * 100}%`})} />
+        <span className="lb-score-label">
+          <span className="lb-dots" />
+          Letterboxd
+          {answer.count ? ` · ${COMPACT.format(answer.count)} ratings` : ''}
+        </span>
+      </span>
+    </a>
+  );
 }
 
 function LogBox({log}: {log: FilmLog}) {
@@ -186,6 +237,7 @@ export function FilmPanel({
             <h2 id="panel-title">{film.title}</h2>
             {film.originalTitle && <p className="panel-original">{film.originalTitle}</p>}
             <p className="panel-artist">{film.directors.join(', ')}</p>
+            {tmdb && <LetterboxdAverage key={tmdb.id} tmdbId={tmdb.id} />}
           </div>
         </div>
 
@@ -219,7 +271,11 @@ export function FilmPanel({
 
         {film.personal && (
           <div className="panel-personal">
-            <p>One of your Letterboxd films: it is on your timeline only, in this browser.</p>
+            <p>
+              {log
+                ? 'One of your Letterboxd films: it is on your timeline only, in this browser.'
+                : 'Picked for you from TMDB recommendations: it is not on the timeline yet.'}
+            </p>
             {promotionText && promotionText !== 'busy' ? (
               <p className="field-hint">{promotionText}</p>
             ) : (

@@ -85,6 +85,18 @@ export function fetchLetterboxdFeed(username: string) {
   );
 }
 
+/** A film's Letterboxd rating, out of 5: null when Letterboxd has none. */
+export interface LetterboxdRating {
+  rating: number | null;
+  count: number | null;
+  /** The film's page on Letterboxd. */
+  url: string | null;
+}
+
+export function fetchLetterboxdRating(tmdbId: number) {
+  return request<LetterboxdRating>(`/api/letterboxd?film=${tmdbId}`);
+}
+
 /** The film built from TMDB for a Letterboxd film, with its timeline status. */
 export interface MatchedFilm extends Film {
   status: 'published' | 'pending' | null;
