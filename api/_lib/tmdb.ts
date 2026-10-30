@@ -120,6 +120,48 @@ export async function relatedMovies(tmdbId: number): Promise<Candidate[]> {
   return similar.results.map(candidate);
 }
 
+const CAST_COUNT = 12;
+
+/** A film's cast in billing order (the first 12), and its directors, with their TMDB person ids. */
+export async function movieCredits(tmdbId: number) {
+  if (!Number.isInteger(tmdbId) || tmdbId <= 0) throw new HttpError(400, 'That is not a TMDB film id');
+  const credits = await get<{
+    cast: {id: number; name: string; character: string; profile_path: string | null; order: number}[];
+    crew: {id: number; name: string; job: string}[];
+  }>(`movie/${tmdbId}/credits`);
+  const directors = new Map<number, string>();
+  for (const member of credits.crew) if (member.job === 'Director') directors.set(member.id, member.name);
+  return {
+    cast: [...credits.cast]
+      .sort((first, second) => first.order - second.order)
+      .slice(0, CAST_COUNT)
+      .map(member => ({
+        id: member.id,
+        name: member.name,
+        character: member.character || null,
+        profile: member.profile_path,
+      })),
+    directors: [...directors].map(([id, name]) => ({id, name})),
+  };
+}
+
+/** The films a person directed, oldest first. Films with no release date yet are left out. */
+export async function directedBy(personId: number) {
+  if (!Number.isInteger(personId) || personId <= 0) throw new HttpError(400, 'That is not a TMDB person id');
+  const person = await get<{name: string; movie_credits?: {crew: (MovieSummary & {job: string})[]}}>(
+    `person/${personId}`,
+    {append_to_response: 'movie_credits'},
+  );
+  const films = new Map<number, Candidate>();
+  for (const movie of person.movie_credits?.crew ?? []) {
+    if (movie.job === 'Director' && releaseYear(movie)) films.set(movie.id, candidate(movie));
+  }
+  return {
+    name: person.name,
+    films: [...films.values()].sort((first, second) => (first.year ?? 0) - (second.year ?? 0)),
+  };
+}
+
 /** The YouTube key of the film's trailer: an official English trailer first, then any trailer or teaser. */
 export function trailerKey(details: MovieDetails) {
   const videos = (details.videos?.results ?? []).filter(video => video.site === 'YouTube');

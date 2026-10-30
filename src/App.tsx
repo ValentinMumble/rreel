@@ -1,5 +1,5 @@
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {fetchFilms, fetchSuggestions, suggestFilm, syncFeed} from './api';
+import {fetchFilms, fetchOwnerLetterboxd, fetchSuggestions, saveOwnerLetterboxd, suggestFilm, syncFeed} from './api';
 import {FilmPanel} from './components/FilmPanel';
 import {LetterboxdDialog} from './components/LetterboxdDialog';
 import {ReviewDialog} from './components/ReviewDialog';
@@ -124,7 +124,7 @@ export default function App() {
   /** The scene, country and Letterboxd filters fold away behind the Filters button. */
   const [filtersOpen, setFiltersOpen] = useState(false);
   /** "Light up related" from a film's Explore section: only these films stay bright. */
-  const [lit, setLit] = useState<{seedId: string; ids: ReadonlySet<string>} | null>(null);
+  const [lit, setLit] = useState<{seedId: string; ids: ReadonlySet<string>; source: string} | null>(null);
   const [suggestPick, setSuggestPick] = useState<Pick | null>(null);
   const [view, setView] = useState<View>(storedView);
   /** The personal layer: the visitor's other Letterboxd films on the timeline too, in this browser only. */
@@ -192,6 +192,55 @@ export default function App() {
       setMine(new Set());
     }
   }, []);
+
+  /** When the export kept on the server for the owner was made: null until the server has answered. */
+  const [serverExport, setServerExport] = useState<string | null>(null);
+
+  // The owner's Letterboxd export is kept on the server too, so each of their browsers has the latest one: a newer
+  // copy there replaces this browser's, with the feed of its username.
+  useEffect(() => {
+    if (!owner) return;
+    let cancelled = false;
+    const pull = async () => {
+      try {
+        const saved = await fetchOwnerLetterboxd();
+        if (cancelled) return;
+        const local = loadLetterboxd();
+        if (saved.archive && saved.archive.exportedAt > (local?.archive?.exportedAt ?? '')) {
+          const username = local?.username ?? saved.username;
+          let feed = local?.feed ?? null;
+          if (!feed && username) {
+            const fetched = await fetchFeed(username).catch(() => null);
+            if (fetched) feed = {films: fetched.films, name: fetched.name, fetchedAt: new Date().toISOString()};
+          }
+          if (cancelled) return;
+          changeLetterboxd({username, archive: saved.archive, feed});
+        }
+        setServerExport(saved.archive?.exportedAt ?? '');
+      } catch {
+        // This browser's own copy is used; the sync tries again on the next visit.
+      }
+    };
+    void pull();
+    return () => {
+      cancelled = true;
+    };
+  }, [owner, changeLetterboxd]);
+
+  // An export newer than the server's (just imported in this browser) goes up.
+  useEffect(() => {
+    const archive = letterboxd?.archive;
+    if (!owner || serverExport === null || !archive || archive.exportedAt <= serverExport) return;
+    const push = async () => {
+      try {
+        await saveOwnerLetterboxd({username: letterboxd.username, archive});
+        setServerExport(archive.exportedAt);
+      } catch {
+        // It goes up on the next visit.
+      }
+    };
+    void push();
+  }, [owner, serverExport, letterboxd]);
 
   useEffect(() => {
     try {
@@ -380,6 +429,7 @@ export default function App() {
     timelineFilms.find(film => film.id === selectedId) ?? reelFilms.find(film => film.id === selectedId) ?? null;
   // The light-up belongs to the film that turned it on: opening another film or closing the panel ends it.
   const litIds = lit && lit.seedId === selectedId ? lit.ids : null;
+  const litSource = lit && lit.seedId === selectedId ? lit.source : null;
   // Search highlights instead of hiding: matching films stay bright, the others dim.
   const needle = fold(query.trim());
   const matchList = useMemo(
@@ -931,11 +981,12 @@ export default function App() {
           }}
           allFilms={allFilms}
           owner={owner}
+          logs={logs}
           onPromote={promote}
-          lit={litIds !== null}
+          litSource={litSource}
           onJump={jumpTo}
           onSuggest={openSuggest}
-          onLight={ids => setLit(ids ? {seedId: selected.id, ids} : null)}
+          onLight={(ids, source) => setLit(ids ? {seedId: selected.id, ids, source} : null)}
           onPrevious={() => step(-1)}
           onNext={() => step(1)}
           onClose={() => setSelectedId(null)}

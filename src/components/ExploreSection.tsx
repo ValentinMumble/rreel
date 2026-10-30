@@ -95,7 +95,9 @@ export function ExploreSection({film, allFilms, owner, lit, onJump, onSuggest, o
           aria-pressed={lit}
           onClick={() => onLight(lit ? null : relatedIds)}
         >
-          {lit ? 'Turn the lights back on' : `Light up the ${relatedCount} related films`}
+          {lit
+            ? 'Turn the lights back on'
+            : `Light up the ${relatedCount} related ${relatedCount === 1 ? 'film' : 'films'}`}
         </button>
       )}
       {lists.map(group => (

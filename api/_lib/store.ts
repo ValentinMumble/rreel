@@ -14,6 +14,8 @@ export const MATCHES = 'retroreel:match-films';
 export const SYNC_SINCE = 'retroreel:sync-since';
 /** TMDB ids the feed sync has added, so a film the owner removes is not added again. */
 export const SYNC_DONE = 'retroreel:sync-done';
+/** The owner's latest Letterboxd export, read in a browser: each of their browsers takes it from here. */
+export const OWNER_LETTERBOXD = 'retroreel:owner-letterboxd';
 
 export interface Suggestion extends Film {
   suggestedAt: string;

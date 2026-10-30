@@ -8,6 +8,11 @@ export function poster(path: string | null | undefined, size: PosterSize = 'w342
   return path ? `${BASE}/${size}${path}` : null;
 }
 
+/** A person's photo: TMDB's profile sizes. */
+export function profile(path: string | null | undefined, size: 'w45' | 'w185' = 'w185') {
+  return path ? `${BASE}/${size}${path}` : null;
+}
+
 export function backdrop(path: string | null | undefined, size: 'w780' | 'w1280' = 'w780') {
   return path ? `${BASE}/${size}${path}` : null;
 }

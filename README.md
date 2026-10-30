@@ -53,9 +53,18 @@ So Retroreel reads the two public sources Letterboxd points members to:
   no CORS headers, so the page reads it through `GET /api/letterboxd?user=`. It refreshes on each visit, so films
   logged after the export show up too.
 
+A film's panel lists its cast (from TMDB), and its director's name is a link: a click lights up their films on
+the timeline and lists them in the panel, with what the visitor thought of each, then their other films from TMDB
+to suggest (or add, for the owner). Cast and filmography come through `GET /api/related?id=&credits=1` and
+`?person=`.
+
 A film's panel also shows its Letterboxd rating (the average of all members' ratings, out of 5), its synopsis and
 its tagline. They come from the film's public page, which `letterboxd.com/tmdb/<TMDB id>/` leads to, read through
 `GET /api/letterboxd?film=` and cached for a day.
+
+The owner's export is also kept on the server (Redis `retroreel:owner-letterboxd`, owner only): a browser in owner
+mode sends up an export newer than the server's (`POST /api/letterboxd`), and takes a newer one from there
+(`GET /api/letterboxd?archive=1`), so every browser of the owner has the latest one.
 
 Feed entries match timeline films by TMDB id. Export entries have no id: they match by title and year, allowing
 one year of difference (festival premiere against release). Everything stays in the browser's localStorage.

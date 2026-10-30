@@ -1,3 +1,4 @@
+import type {LetterboxdData} from './letterboxd';
 import {ownerKey} from './owner';
 import type {Film, SceneKey} from './types';
 
@@ -72,6 +73,30 @@ export async function fetchRelated(tmdbId: number) {
   return (await request<{films: RelatedFilm[]}>(`/api/related?id=${tmdbId}`)).films;
 }
 
+export interface CastMember {
+  /** TMDB person id. */
+  id: number;
+  name: string;
+  character: string | null;
+  /** Photo path on image.tmdb.org. */
+  profile: string | null;
+}
+
+/** A film's cast, in billing order, and its directors, with their TMDB person ids. */
+export interface Credits {
+  cast: CastMember[];
+  directors: {id: number; name: string}[];
+}
+
+export function fetchCredits(tmdbId: number) {
+  return request<Credits>(`/api/related?id=${tmdbId}&credits=1`);
+}
+
+/** The films a person directed, oldest first. */
+export function fetchDirectedBy(personId: number) {
+  return request<{name: string; films: RelatedFilm[]}>(`/api/related?person=${personId}`);
+}
+
 export interface FeedEntry {
   tmdbId: number;
   title: string;
@@ -111,6 +136,16 @@ export interface MatchedFilm extends Film {
 export async function matchFilms(films: {title: string; year: number | null; tmdbId: number | null}[]) {
   return (await request<{films: (MatchedFilm | null)[]}>('/api/match', {method: 'POST', body: JSON.stringify({films})}))
     .films;
+}
+
+/** Owner only: the latest Letterboxd export kept on the server, so each of the owner's browsers has it. */
+export function fetchOwnerLetterboxd() {
+  return request<Pick<LetterboxdData, 'username' | 'archive'>>('/api/letterboxd?archive=1');
+}
+
+/** Owner only: keeps this export on the server. */
+export function saveOwnerLetterboxd(data: Pick<LetterboxdData, 'username' | 'archive'>) {
+  return request<{saved: boolean}>('/api/letterboxd', {method: 'POST', body: JSON.stringify(data)});
 }
 
 /** Owner only: adds the films logged on Letterboxd since the sync started. */

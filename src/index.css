@@ -3283,3 +3283,92 @@ p.lb-status {
   text-transform: uppercase;
   color: var(--ink);
 }
+
+/* A director's name in the film panel: a click lights up their films and opens their section */
+
+.director-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.director-link:hover,
+.director-link[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.director-section {
+  scroll-margin-top: 12px;
+}
+
+/* The film's cast, from TMDB: photo, name and part, two columns */
+
+.panel-cast ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-cast a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.panel-cast img,
+.cast-blank {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--bg-raised);
+}
+
+.cast-blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cast-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cast-name,
+.cast-role {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cast-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cast-role {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.panel-cast a:hover .cast-name {
+  color: var(--accent);
+}

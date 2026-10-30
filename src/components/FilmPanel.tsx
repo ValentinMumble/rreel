@@ -1,12 +1,15 @@
-import {useEffect, useRef, useState} from 'react';
-import type {LetterboxdPage, RelatedFilm} from '../api';
+import {Fragment, useEffect, useRef, useState} from 'react';
+import {fetchCredits, type Credits, type LetterboxdPage, type RelatedFilm} from '../api';
 import {countryName, flag} from '../countries';
-import {backdrop, poster} from '../images';
+import {filmsBy, sameDirector} from '../directors';
+import {backdrop, poster, profile} from '../images';
 import {cachedPage, loadPage} from '../letterboxdPages';
-import {starText, type FilmLog} from '../logs';
+import {starText, type FilmLog, type LogsByFilm} from '../logs';
 import {SCENES} from '../scenes';
+import {scrollBehavior} from '../sideScroll';
 import {cssVars} from '../style';
 import type {Film} from '../types';
+import {DirectorSection} from './DirectorSection';
 import {ExploreSection} from './ExploreSection';
 
 interface FilmPanelProps {
@@ -20,18 +23,49 @@ interface FilmPanelProps {
   countryActive: boolean;
   onFilterScene: () => void;
   onFilterCountry: () => void;
-  /** For the Explore section: every film, who is looking, and the light-up state. */
+  /** For the Explore and director sections: every film, the visitor's logs, who is looking. */
   allFilms: Film[];
+  logs: LogsByFilm | null;
   owner: boolean;
   /** For a film of the personal layer: adds it to the shared timeline (owner) or suggests it. */
   onPromote: (film: Film) => Promise<'published' | 'pending'>;
-  lit: boolean;
+  /** What lights up the timeline from this panel: "related", "director:<name>", or nothing. */
+  litSource: string | null;
   onJump: (id: string) => void;
   onSuggest: (pick: RelatedFilm) => void;
-  onLight: (ids: ReadonlySet<string> | null) => void;
+  onLight: (ids: ReadonlySet<string> | null, source: string) => void;
   onPrevious: () => void;
   onNext: () => void;
   onClose: () => void;
+}
+
+// Credits stay for the visit, so going back to a film shows its cast at once.
+const creditsCache = new Map<number, Credits>();
+
+/** The film's cast and directors from TMDB, once they arrive: null until then. */
+function useCredits(tmdbId: number | null) {
+  const [answer, setAnswer] = useState<{tmdbId: number; credits: Credits} | null>(null);
+
+  useEffect(() => {
+    if (tmdbId === null || creditsCache.has(tmdbId)) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const credits = await fetchCredits(tmdbId);
+        creditsCache.set(tmdbId, credits);
+        if (!cancelled) setAnswer({tmdbId, credits});
+      } catch {
+        // No cast shown: the panel works without it.
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [tmdbId]);
+
+  if (tmdbId === null) return null;
+  return creditsCache.get(tmdbId) ?? (answer?.tmdbId === tmdbId ? answer.credits : null);
 }
 
 function formatDate(date: string) {
@@ -133,9 +167,10 @@ export function FilmPanel({
   onFilterScene,
   onFilterCountry,
   allFilms,
+  logs,
   owner,
   onPromote,
-  lit,
+  litSource,
   onJump,
   onSuggest,
   onLight,
@@ -170,6 +205,24 @@ export function FilmPanel({
   };
   const still = backdrop(tmdb?.backdrop);
   const letterboxd = useLetterboxdPage(tmdb?.id ?? null);
+  const credits = useCredits(tmdb?.id ?? null);
+  /** The director whose films the panel shows, for the film it was opened on. */
+  const [director, setDirector] = useState<{filmId: string; name: string} | null>(null);
+  const directorName = director?.filmId === film.id ? director.name : null;
+  const directorRef = useRef<HTMLDivElement>(null);
+  // Their TMDB id from the credits: by name, or the only director when the names are spelled apart.
+  const directorId = directorName
+    ? (credits?.directors.find(person => sameDirector(person.name, directorName))?.id ??
+      (credits?.directors.length === 1 ? credits.directors[0].id : null))
+    : null;
+
+  /** A click on a director: their films light up, and their section opens at the bottom of the panel. */
+  const openDirector = (name: string) => {
+    setDirector({filmId: film.id, name});
+    const theirs = filmsBy(name, allFilms);
+    if (theirs.length > 0) onLight(new Set(theirs.map(item => item.id)), `director:${name}`);
+    requestAnimationFrame(() => directorRef.current?.scrollIntoView({behavior: scrollBehavior(), block: 'start'}));
+  };
 
   useEffect(() => {
     // Opened from the search box (Enter steps through matches): leave the focus there.
@@ -238,7 +291,22 @@ export function FilmPanel({
             </div>
             <h2 id="panel-title">{film.title}</h2>
             {film.originalTitle && <p className="panel-original">{film.originalTitle}</p>}
-            <p className="panel-artist">{film.directors.join(', ')}</p>
+            <p className="panel-artist">
+              {film.directors.map((name, index) => (
+                <Fragment key={name}>
+                  {index > 0 && ', '}
+                  <button
+                    type="button"
+                    className="director-link"
+                    aria-pressed={directorName === name}
+                    title={`${name}'s films`}
+                    onClick={() => openDirector(name)}
+                  >
+                    {name}
+                  </button>
+                </Fragment>
+              ))}
+            </p>
             {tmdb && letterboxd && <LetterboxdAverage tmdbId={tmdb.id} answer={letterboxd} />}
           </div>
         </div>
@@ -361,16 +429,58 @@ export function FilmPanel({
           </p>
         )}
 
+        {credits && credits.cast.length > 0 && (
+          <section className="explore panel-cast" aria-label="Cast">
+            <h3>Cast</h3>
+            <ul>
+              {credits.cast.map(member => (
+                <li key={member.id}>
+                  <a href={`https://www.themoviedb.org/person/${member.id}`} target="_blank" rel="noreferrer">
+                    {member.profile ? (
+                      <img src={profile(member.profile)!} alt="" loading="lazy" />
+                    ) : (
+                      <span className="cast-blank" aria-hidden="true">
+                        {member.name.charAt(0)}
+                      </span>
+                    )}
+                    <span className="cast-text">
+                      <span className="cast-name">{member.name}</span>
+                      {member.character && <span className="cast-role">{member.character}</span>}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <div ref={directorRef}>
+          {directorName && (
+            <DirectorSection
+              key={directorName}
+              name={directorName}
+              personId={directorId}
+              allFilms={allFilms}
+              logs={logs}
+              owner={owner}
+              lit={litSource === `director:${directorName}`}
+              onJump={onJump}
+              onSuggest={onSuggest}
+              onLight={ids => onLight(ids, `director:${directorName}`)}
+            />
+          )}
+        </div>
+
         {tmdb && (
           <ExploreSection
             key={film.id}
             film={film}
             allFilms={allFilms}
             owner={owner}
-            lit={lit}
+            lit={litSource === 'related'}
             onJump={onJump}
             onSuggest={onSuggest}
-            onLight={onLight}
+            onLight={ids => onLight(ids, 'related')}
           />
         )}
         <p className="panel-keys">
