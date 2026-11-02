@@ -34,7 +34,7 @@ type Next = 'all' | 'watchlist' | 'picks';
  * How "Up next" is sorted: best match first, highest Letterboxd rating first, or by release date (decade by
  * decade), oldest or newest first.
  */
-type Order = 'match' | 'rating' | 'oldest' | 'newest';
+type Order = 'match' | 'both' | 'rating' | 'oldest' | 'newest';
 /** The reel itself, or the stats about the visitor's films. */
 type Mode = 'reel' | 'stats';
 
@@ -73,9 +73,14 @@ const CURRENT_YEAR = new Date().getFullYear();
 const NEXT_LABELS: Record<Next, string> = {all: 'All', watchlist: 'Watchlist', picks: 'New picks'};
 const ORDER_LABELS: Record<Order, string> = {
   match: 'Best match',
+  both: 'Best of both',
   rating: 'Letterboxd rating',
   oldest: 'Oldest first',
   newest: 'Newest first',
+};
+const ORDER_TITLES: Partial<Record<Order, string>> = {
+  both: 'Halfway between best match and Letterboxd rating',
+  rating: 'Highest average rating on Letterboxd first',
 };
 const NEXT_BANDS: Record<Next, string> = {
   all: 'Up next: your watchlist and new picks',
@@ -105,6 +110,16 @@ function nextMonth(month: string) {
 function currentMonth() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Each value's place among them, from 0 (the lowest) to 1 (the highest). Equal values share a place. */
+function placesOf(values: number[]) {
+  const sorted = [...values].sort((first, second) => first - second);
+  const places = new Map<number, number>();
+  sorted.forEach((value, index) => {
+    if (!places.has(value)) places.set(value, sorted.length > 1 ? index / (sorted.length - 1) : 1);
+  });
+  return places;
 }
 
 /** "A, B and C". */
@@ -147,7 +162,7 @@ function letterboxdTitles(data: LetterboxdData | null) {
 function storedOrder(): Order {
   try {
     const saved = localStorage.getItem(ORDER_KEY);
-    return saved === 'rating' || saved === 'oldest' || saved === 'newest' ? saved : 'match';
+    return saved === 'both' || saved === 'rating' || saved === 'oldest' || saved === 'newest' ? saved : 'match';
   } catch {
     return 'match';
   }
@@ -303,24 +318,38 @@ export function Reel({
     return items.filter(item => passes(item.film));
   }, [ranked, pickFilms, mine, logs, next, passes]);
 
-  // The Letterboxd rating order reads every film's rating first, a few at a time.
+  // The orders using the Letterboxd rating read every film's rating first, a few at a time.
+  const byRating = order === 'rating' || order === 'both';
   const nextIds = useMemo(() => nextItems.flatMap(item => (item.film.tmdb ? [item.film.tmdb.id] : [])), [nextItems]);
-  const ratings = useLetterboxdPages(nextIds, order === 'rating');
+  const ratings = useLetterboxdPages(nextIds, byRating);
 
   const upNext = useMemo(() => {
     const ratingOf = (item: Item) => (item.film.tmdb ? ratings.pages.get(item.film.tmdb.id)?.rating : null) ?? null;
     const byDate = (first: Item, second: Item) => first.film.date.localeCompare(second.film.date);
     const byScore = (first: Item & {score: number}, second: Item & {score: number}) => second.score - first.score;
-    // Highest rated first (the films with no rating yet last), best match first (the watchlist films no seed leads
-    // to last, newest first), or by release date.
+    // Best of both: the average of a film's places in the best match and the rating orders, so neither one wins by
+    // the size of its numbers. A film with no rating yet takes the last place there.
+    const blend = new Map<string, number>();
+    if (order === 'both') {
+      const matchPlaces = placesOf(nextItems.map(item => item.score));
+      const ratingPlaces = placesOf(nextItems.flatMap(item => ratingOf(item) ?? []));
+      for (const item of nextItems) {
+        const rating = ratingOf(item);
+        blend.set(item.key, (matchPlaces.get(item.score)! + (rating === null ? 0 : ratingPlaces.get(rating)!)) / 2);
+      }
+    }
+    // Best of both, highest rated first (the films with no rating yet last), best match first (the watchlist films no
+    // seed leads to last, newest first), or by release date.
     const sorted = [...nextItems].sort((first, second) =>
-      order === 'rating'
-        ? (ratingOf(second) ?? -1) - (ratingOf(first) ?? -1) || byScore(first, second)
-        : order === 'oldest'
-          ? byDate(first, second) || byScore(first, second)
-          : order === 'newest'
-            ? byDate(second, first) || byScore(first, second)
-            : byScore(first, second) || byDate(second, first),
+      order === 'both'
+        ? blend.get(second.key)! - blend.get(first.key)! || byScore(first, second)
+        : order === 'rating'
+          ? (ratingOf(second) ?? -1) - (ratingOf(first) ?? -1) || byScore(first, second)
+          : order === 'oldest'
+            ? byDate(first, second) || byScore(first, second)
+            : order === 'newest'
+              ? byDate(second, first) || byScore(first, second)
+              : byScore(first, second) || byDate(second, first),
     );
     // Each card shows its Letterboxd rating once this browser has it, whatever the order.
     return sorted.map(item => {
@@ -605,7 +634,7 @@ export function Reel({
                 `finding new picks (${related.size} of ${seeds.length})…`
               )}
               {pending > 0 && ` · looking up ${pending} of your films…`}
-              {order === 'rating' &&
+              {byRating &&
                 ratings.answered < ratings.total &&
                 ` · reading ratings (${ratings.answered} of ${ratings.total})…`}
               {pickError && <span className="notice"> {pickError}</span>}
@@ -662,7 +691,7 @@ export function Reel({
                   key={option}
                   type="button"
                   aria-pressed={order === option}
-                  title={option === 'rating' ? 'Highest average rating on Letterboxd first' : undefined}
+                  title={ORDER_TITLES[option]}
                   onClick={() => chooseOrder(option)}
                 >
                   {ORDER_LABELS[option]}

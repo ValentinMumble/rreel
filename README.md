@@ -34,8 +34,9 @@ from ("Because of Trainspotting"). A pick comes from TMDB's recommendations afte
 the visitor's taste: favorites, likes, high ratings and the films logged lately. A film recommended after several of
 them ranks first, films on the timeline count a third more, and each pick after the first from the same film counts
 30% less, so the picks do not all come from one film. Watchlist films the recommendations lead to move up too. The
-recommendations are kept a week in the browser. Up next can also be sorted by Letterboxd rating (each card then
-shows it) or by release date, oldest or newest first, decade by decade.
+recommendations are kept a week in the browser. Up next can also be sorted by Letterboxd rating, by best of both
+(the average of a film's places in the best match and the rating orders) or by release date, oldest or newest first,
+decade by decade. Each card shows its Letterboxd rating once the browser has read it.
 
 Its **Stats** switch shows fun facts about the visitor's films: films logged, hours watched, the longest streak of
 days in a row, their film night (the weekday they log most), how old a film was when they watched it, and their top
