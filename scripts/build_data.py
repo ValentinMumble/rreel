@@ -65,7 +65,7 @@ class Tmdb:
         query = {"language": "en-US", **(params or {})}
         if not self.bearer:
             query["api_key"] = self.credential
-        headers = {"Accept": "application/json", "User-Agent": "retroreel/0.1"}
+        headers = {"Accept": "application/json", "User-Agent": "rreel/0.1"}
         if self.bearer:
             headers["Authorization"] = f"Bearer {self.credential}"
         for attempt in range(5):

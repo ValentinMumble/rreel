@@ -83,17 +83,17 @@ async function route(server: ViteDevServer, request: IncomingMessage, url: URL):
  * files, so the keys written on the last start are cleared first: a restart after an .env.local edit sees it.
  */
 function applyEnv(mode: string, root: string) {
-  for (const key of (process.env.RETROREEL_ENV_KEYS ?? '').split(',').filter(Boolean)) delete process.env[key];
+  for (const key of (process.env.RREEL_ENV_KEYS ?? '').split(',').filter(Boolean)) delete process.env[key];
   const fromFiles = Object.entries(loadEnv(mode, root, '')).filter(([key]) => !(key in process.env));
   Object.assign(process.env, Object.fromEntries(fromFiles), {
-    RETROREEL_LOCAL: '1',
-    RETROREEL_ENV_KEYS: fromFiles.map(([key]) => key).join(','),
+    RREEL_LOCAL: '1',
+    RREEL_ENV_KEYS: fromFiles.map(([key]) => key).join(','),
   });
 }
 
 export function localApi(mode: string): Plugin {
   return {
-    name: 'retroreel-local-api',
+    name: 'rreel-local-api',
     apply: 'serve',
     configureServer(server) {
       applyEnv(mode, server.config.root);

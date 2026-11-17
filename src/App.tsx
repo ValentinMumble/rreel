@@ -608,7 +608,7 @@ export default function App() {
       <header className="topbar">
         <button type="button" className="brand" onClick={() => timelineRef.current?.scrollToEdge('start')}>
           <span className="brand-reel" aria-hidden="true" />
-          Retroreel
+          Rreel
         </button>
         <nav className="decades" aria-label="Jump to a period" hidden={view !== 'timeline'}>
           {JUMPS.map(year => (

@@ -1,4 +1,6 @@
-# 🎞️ Retroreel
+# 🎞️ Rreel
+
+https://rreel.vumble.dev
 
 A horizontal timeline of landmark films, from Georges Méliès's _A Trip to the Moon_ (1902) to today: the movie
 twin of [Retrospin](https://retrospin.vumble.dev). Scroll, drag or use the arrow keys to travel through the years.
@@ -45,7 +47,7 @@ decades, directors, countries and scenes.
 ## Letterboxd
 
 Letterboxd has no open API: access is by application only, and Letterboxd does not grant it to personal projects.
-So Retroreel reads the two public sources Letterboxd points members to:
+So Rreel reads the two public sources Letterboxd points members to:
 
 - **The export file** (on Letterboxd: Settings, Data, Export your data). It holds the whole history: watched
   films, diary, ratings, likes, watchlist and the four favorite films. The page reads the ZIP (or the folder,
@@ -86,7 +88,8 @@ after the owner removes it.
 
 ## How it works
 
-- The films live in a Redis store (Upstash, connected to the Vercel project) under `retroreel:*` keys. The page
+- The films live in a Redis store (Upstash, connected to the Vercel project) under `retroreel:*` keys (the app's
+  first name, kept so no data moves). The page
   loads them from `GET /api/films`, which the CDN caches for five minutes.
 - Film data, posters, trailers and recommendations come from [TMDB](https://www.themoviedb.org), the database
   Letterboxd itself uses. The Explore section of a film uses TMDB's recommendations.
@@ -153,4 +156,4 @@ Scenes (the colors) are defined in `src/scenes.ts`, the era bands in `src/eras.t
 ## Credits
 
 Film data and images from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
-Retroreel is not affiliated with Letterboxd.
+Rreel is not affiliated with Letterboxd.

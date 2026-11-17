@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 HERE = Path(__file__).resolve().parent
 CATALOG = HERE / "catalog.txt"
 CACHE = HERE / ".cache" / "wikidata.json"
-AGENT = "retroreel-catalog/0.1 (https://retroreel.vumble.dev)"
+AGENT = "rreel-catalog/0.1 (https://rreel.vumble.dev)"
 SPARQL = "https://query.wikidata.org/sparql"
 
 

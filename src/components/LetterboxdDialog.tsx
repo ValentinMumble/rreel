@@ -108,7 +108,7 @@ export function LetterboxdDialog({
   return (
     <Dialog title="Your Letterboxd films" onClose={onClose}>
       <p className="lb-intro">
-        Letterboxd has no public API, so Retroreel reads your films from your export file and your public RSS feed. Both
+        Letterboxd has no public API, so Rreel reads your films from your export file and your public RSS feed. Both
         stay in this browser.
       </p>
 

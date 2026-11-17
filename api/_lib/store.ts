@@ -35,7 +35,7 @@ export function redis() {
 /** Counts a request and refuses it past `limit` per `windowSeconds` for this key. */
 export async function rateLimit(key: string, limit: number, windowSeconds: number) {
   // `npm run dev` (local-api.ts): the developer is the only visitor, and every local request has the same address.
-  if (process.env.RETROREEL_LOCAL) return;
+  if (process.env.RREEL_LOCAL) return;
   const store = redis();
   const counter = `retroreel:rate:${key}`;
   const count = await store.incr(counter);

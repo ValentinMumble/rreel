@@ -3,7 +3,7 @@ import {HttpError} from './http.js';
 /** Letterboxd usernames: letters, digits and underscores. */
 export const USERNAME = /^[A-Za-z0-9_]{1,40}$/;
 
-const USER_AGENT = 'Mozilla/5.0 (compatible; retroreel/0.1; +https://retroreel.vumble.dev)';
+const USER_AGENT = 'Mozilla/5.0 (compatible; rreel/0.1; +https://rreel.vumble.dev)';
 
 const ENTITIES: Record<string, string> = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'"};
 
