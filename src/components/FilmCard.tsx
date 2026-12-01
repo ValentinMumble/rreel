@@ -13,7 +13,14 @@ interface FilmCardProps {
   onSelect: (id: string) => void;
   /** For a film to watch next: why it is suggested, in place of the director. */
   reason?: {text: string; detail: string};
+  /** In My reel's diary: the day it was logged ("YYYY-MM-DD"), shown before the director. */
+  day?: string;
 }
+
+const SHORT_DAY = new Intl.DateTimeFormat('en-GB', {weekday: 'short', day: 'numeric', month: 'short'});
+const LONG_DAY = new Intl.DateTimeFormat('en-GB', {dateStyle: 'full'});
+// Midday, so the day stays the same in every time zone.
+const dateOf = (day: string) => new Date(`${day}T12:00:00`);
 
 function logTitle(log: FilmLog) {
   const parts = [log.favorite ? 'One of your four favorites' : 'You have seen it'];
@@ -22,7 +29,7 @@ function logTitle(log: FilmLog) {
   return parts.join(', ');
 }
 
-export const FilmCard = memo(function FilmCard({film, log, selected, dimmed, onSelect, reason}: FilmCardProps) {
+export const FilmCard = memo(function FilmCard({film, log, selected, dimmed, onSelect, reason, day}: FilmCardProps) {
   const path = film.tmdb?.poster;
   // A suggested film that is not in the visitor's Letterboxd films (not even on the watchlist) is a new pick.
   const isNewPick = Boolean(reason) && !log;
@@ -67,7 +74,14 @@ export const FilmCard = memo(function FilmCard({film, log, selected, dimmed, onS
           {reason.text}
         </span>
       ) : (
-        <span className="card-artist">{film.directors.join(', ')}</span>
+        <span className="card-artist">
+          {day && (
+            <span className="card-day" title={`Logged on ${LONG_DAY.format(dateOf(day))}`}>
+              {SHORT_DAY.format(dateOf(day))} ·{' '}
+            </span>
+          )}
+          {film.directors.join(', ')}
+        </span>
       )}
     </button>
   );

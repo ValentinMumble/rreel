@@ -2943,6 +2943,10 @@ p.lb-status {
   color: var(--accent);
 }
 
+.card-day {
+  color: var(--lb-green);
+}
+
 .pick-tag {
   position: absolute;
   top: 6px;

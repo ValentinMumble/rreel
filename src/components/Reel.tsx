@@ -42,6 +42,8 @@ interface Item {
   key: string;
   film: Film;
   reason?: {text: string; detail: string};
+  /** The day a diary card's film was logged. */
+  day?: string;
 }
 
 interface Block {
@@ -376,7 +378,7 @@ export function Reel({
     for (const {day, film} of entries) {
       if (!passes(film)) continue;
       const month = day.slice(0, 7);
-      byMonth.set(month, [...(byMonth.get(month) ?? []), {key: `${day}:${film.id}`, film}]);
+      byMonth.set(month, [...(byMonth.get(month) ?? []), {key: `${day}:${film.id}`, film, day}]);
     }
     return {byMonth, first: entries[0]?.day.slice(0, 7) ?? null, count: entries.length};
   }, [mine, logs, passes]);
@@ -764,6 +766,7 @@ export function Reel({
                                   dimmed={lit !== null && !lit.has(item.film.id)}
                                   onSelect={onSelect}
                                   reason={item.reason}
+                                  day={item.day}
                                 />
                               </div>
                             );

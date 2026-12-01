@@ -30,7 +30,7 @@ Three more views show the same films (with the same filters) another way:
 | ![Directors sorted by number of films, from Hitchcock and Kurosawa to Spielberg and Cameron](docs/screenshots/directors.png) | ![The map: one bubble per country, the United States and Europe the largest](docs/screenshots/map.png) | ![The river: films per scene from 1900 to today, under the eras](docs/screenshots/river.png) |
 
 Once Letterboxd is connected, **My reel** is a timeline of the visitor's own films instead: the films they logged,
-month by month (after their favorite, liked and best rated films from before they kept a diary), then today, then
+month by month, each with the day it was logged (after their favorite, liked and best rated films from before they kept a diary), then today, then
 what to watch next. Up next mixes their watchlist with 40 new picks, best match first, each with the film it comes
 from ("Because of Trainspotting"). A pick comes from TMDB's recommendations after the 30 films that say most about
 the visitor's taste: favorites, likes, high ratings and the films logged lately. A film recommended after several of
