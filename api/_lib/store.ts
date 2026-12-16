@@ -30,7 +30,8 @@ export function redis() {
   const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) throw new HttpError(503, 'The film store is not connected yet');
   countTraffic('rreel', url, token);
-  client ??= new Redis({url, token});
+  // Plain answers: base64, this client's default, is up to a third bigger, and the month's bandwidth is capped.
+  client ??= new Redis({url, token, responseEncoding: false});
   return client;
 }
 
