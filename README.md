@@ -3,7 +3,7 @@
 https://rreel.vumble.dev
 
 A horizontal timeline of landmark films, from Georges Méliès's _A Trip to the Moon_ (1902) to today: the movie
-twin of [Retrospin](https://retrospin.vumble.dev). Scroll, drag or use the arrow keys to travel through the years.
+twin of [Rspin](https://rspin.vumble.dev). Scroll, drag or use the arrow keys to travel through the years.
 The posters turn as they pass, Cover Flow style. Click a poster to read a short note about the film, watch its
 trailer and explore the films around it.
 
