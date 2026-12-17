@@ -1,5 +1,13 @@
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {fetchFilms, fetchOwnerLetterboxd, fetchSuggestions, saveOwnerLetterboxd, suggestFilm, syncFeed} from './api';
+import {
+  RequestError,
+  fetchFilms,
+  fetchOwnerLetterboxd,
+  fetchSuggestions,
+  saveOwnerLetterboxd,
+  suggestFilm,
+  syncFeed,
+} from './api';
 import {FilmPanel} from './components/FilmPanel';
 import {LetterboxdDialog} from './components/LetterboxdDialog';
 import {ReviewDialog} from './components/ReviewDialog';
@@ -158,7 +166,8 @@ export default function App() {
     void loadFilms();
   }, [loadFilms]);
 
-  // Only the site owner may read the review queue: a refusal means the key is wrong or gone.
+  // Only the site owner may read the review queue: a refusal (403) means the key is wrong, and it is forgotten. Any other
+  // error (no connection, a server in trouble) says nothing about the key: it stays, and the next visit tries again.
   useEffect(() => {
     if (!ownerKey()) return;
     let cancelled = false;
@@ -168,8 +177,8 @@ export default function App() {
         if (cancelled) return;
         setOwner(true);
         setPendingCount(suggestions.length);
-      } catch {
-        if (!cancelled) forgetOwnerKey();
+      } catch (error) {
+        if (!cancelled && error instanceof RequestError && error.status === 403) forgetOwnerKey();
         return;
       }
       // The films logged on Letterboxd since the last run go onto the timeline (the daily cron does it too).

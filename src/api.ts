@@ -2,6 +2,16 @@ import type {LetterboxdData} from './letterboxd';
 import {ownerKey} from './owner';
 import type {Film, SceneKey} from './types';
 
+/** An answer that is not a success, with its status: a key the server refuses (403) is not a server in trouble (500). */
+export class RequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 // Query values use encodeURIComponent (spaces as %20): a "+" for a space does not survive every proxy.
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
@@ -12,7 +22,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const data: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = (data as {error?: string}).error;
-    throw new Error(message ?? `The server answered ${response.status}`);
+    throw new RequestError(response.status, message ?? `The server answered ${response.status}`);
   }
   return data as T;
 }
