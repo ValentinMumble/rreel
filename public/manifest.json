@@ -1,0 +1,26 @@
+{
+  "name": "Rreel",
+  "short_name": "Rreel",
+  "description": "Landmark films on one horizontal timeline.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#120c0c",
+  "theme_color": "#120c0c",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
